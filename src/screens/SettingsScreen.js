@@ -59,7 +59,11 @@ export default function SettingsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Ionicons name="chevron-back" size={24} color={THEME.neon} />
+        </TouchableOpacity>
         <Text style={styles.screenTitle}>Settings</Text>
+        <View style={{ width: 32 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -191,8 +195,9 @@ const infoStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  topBar: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: THEME.border, backgroundColor: THEME.panel },
-  screenTitle: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
+  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: THEME.border, backgroundColor: THEME.panel },
+  backBtn: { padding: 4, marginRight: 8 },
+  screenTitle: { flex: 1, color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', textAlign: 'center' },
   content: { padding: SPACING.md },
   section: { backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border },
   sectionTitle: { color: THEME.text, fontSize: FONTS.md, fontWeight: 'bold', marginBottom: SPACING.sm },

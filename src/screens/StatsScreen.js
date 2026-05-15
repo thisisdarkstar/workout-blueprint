@@ -69,7 +69,7 @@ export default function StatsScreen() {
           </View>
           {startDate && (
             <Text style={styles.startDateText}>
-              Started: {new Date(startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              Started: {(() => { const [y,m,d] = startDate.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); })()}
             </Text>
           )}
         </View>

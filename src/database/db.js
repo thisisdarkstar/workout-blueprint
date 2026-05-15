@@ -246,7 +246,8 @@ export async function saveWeeklyReview(week, rating, reflection) {
 export async function getStreakData() {
   const db = await getDb();
   return await db.getAllAsync(
-    `SELECT DISTINCT week, day FROM workout_completions WHERE completed = 1 ORDER BY week, day`
+    `SELECT DISTINCT date(timestamp, 'localtime') as date, day
+     FROM workout_completions WHERE completed = 1 ORDER BY date DESC`
   );
 }
 

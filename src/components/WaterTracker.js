@@ -33,11 +33,18 @@ export default function WaterTracker() {
 
             {/* Progress */}
             <View style={styles.progressWrap}>
-              <Text style={styles.progressLabel}>{waterGlasses} / {waterTarget} glasses</Text>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${pct}%` }]} />
+              <View style={styles.progressHeader}>
+                <Text style={styles.progressLabel}>{waterGlasses} / {waterTarget} glasses</Text>
+                <Text style={styles.litreLabel}>
+                  {(waterGlasses * 0.25).toFixed(2)}L / {(waterTarget * 0.25).toFixed(1)}L
+                </Text>
               </View>
-              <Text style={styles.progressPct}>{Math.round(pct)}%</Text>
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: pct >= 100 ? THEME.neon : THEME.cyan }]} />
+              </View>
+              {pct >= 100 && (
+                <Text style={styles.goalReached}>🎉 Goal reached! Great hydration today!</Text>
+              )}
             </View>
 
             {/* Glass grid */}
@@ -60,25 +67,29 @@ export default function WaterTracker() {
               })}
             </View>
 
-            {/* Quick buttons */}
-            <View style={styles.quickRow}>
-              <TouchableOpacity
-                style={styles.quickBtn}
-                onPress={() => updateWater(Math.max(0, waterGlasses - 1))}
-              >
-                <Ionicons name="remove-circle-outline" size={18} color={THEME.textSecondary} />
-                <Text style={styles.quickBtnText}>Remove 1</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.quickBtn, styles.quickBtnAdd]}
-                onPress={() => updateWater(Math.min(waterTarget, waterGlasses + 1))}
-              >
-                <Ionicons name="add-circle-outline" size={18} color={THEME.background} />
-                <Text style={[styles.quickBtnText, { color: THEME.background }]}>Add 1</Text>
-              </TouchableOpacity>
+            {/* Quick add buttons */}
+            <View style={styles.quickAddRow}>
+              {[1, 2, 3, 4].map(n => (
+                <TouchableOpacity
+                  key={n}
+                  style={[styles.quickAddBtn, waterGlasses + n > waterTarget && styles.quickAddBtnDisabled]}
+                  onPress={() => updateWater(Math.min(waterTarget, waterGlasses + n))}
+                  disabled={waterGlasses + n > waterTarget}
+                >
+                  <Text style={styles.quickAddText}>+{n}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
-            <Text style={styles.hint}>Target: {waterTarget} glasses (~{(waterTarget * 0.25).toFixed(1)}L)</Text>
+            {/* Remove row */}
+            <TouchableOpacity
+              style={styles.removeBtn}
+              onPress={() => updateWater(Math.max(0, waterGlasses - 1))}
+              disabled={waterGlasses === 0}
+            >
+              <Ionicons name="remove-circle-outline" size={16} color={THEME.textSecondary} />
+              <Text style={styles.removeBtnText}>Remove 1 glass</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -102,22 +113,29 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
   title: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   progressWrap: { marginBottom: SPACING.md },
-  progressLabel: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600', marginBottom: 6 },
+  progressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
+  progressLabel: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600' },
+  litreLabel: { color: THEME.cyan, fontSize: FONTS.xs, fontWeight: '600' },
   progressTrack: { height: 8, backgroundColor: THEME.card, borderRadius: 4 },
-  progressFill: { height: '100%', backgroundColor: THEME.cyan, borderRadius: 4 },
-  progressPct: { color: THEME.cyan, fontSize: FONTS.xs, marginTop: 4, textAlign: 'right' },
+  progressFill: { height: '100%', borderRadius: 4 },
+  goalReached: { color: THEME.neon, fontSize: FONTS.xs, marginTop: 6, fontWeight: '600' },
   glassGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.md },
   glass: {
     width: 44, height: 44, borderRadius: 8, backgroundColor: THEME.card,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: THEME.border,
   },
   glassFilled: { backgroundColor: THEME.cyan + '22', borderColor: THEME.cyan + '66' },
-  quickRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm },
-  quickBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 6, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: THEME.border, backgroundColor: THEME.card,
+  quickAddRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  quickAddBtn: {
+    flex: 1, paddingVertical: 12, borderRadius: 10,
+    backgroundColor: THEME.cyan, alignItems: 'center', justifyContent: 'center',
   },
-  quickBtnAdd: { backgroundColor: THEME.cyan, borderColor: THEME.cyan },
-  quickBtnText: { color: THEME.textSecondary, fontWeight: '600' },
-  hint: { color: THEME.textMuted, fontSize: FONTS.xs, textAlign: 'center' },
+  quickAddBtnDisabled: { backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border },
+  quickAddText: { color: THEME.background, fontWeight: '700', fontSize: FONTS.sm },
+  removeBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, paddingVertical: 10, borderRadius: 10,
+    backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border,
+  },
+  removeBtnText: { color: THEME.textSecondary, fontSize: FONTS.sm },
 });

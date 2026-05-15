@@ -235,9 +235,18 @@ function ExercisesTab({ workoutPlans, setWorkoutPlans }) {
   );
 }
 
+function splitExName(name) {
+  if (name.includes(' - ')) {
+    const idx = name.indexOf(' - ');
+    return { title: name.slice(0, idx), detail: name.slice(idx + 3) };
+  }
+  return { title: name, detail: '' };
+}
+
 function ExerciseCard({ exercise, idx, expanded, onToggle, onUpdate, onToggleType, onRemove }) {
   const isTimed = exercise.duration !== undefined;
   const summary = isTimed ? exercise.duration : `${exercise.sets} × ${exercise.reps}`;
+  const { title: exTitle, detail: exDetail } = splitExName(exercise.name);
 
   return (
     <View style={styles.exCard}>
@@ -257,10 +266,20 @@ function ExerciseCard({ exercise, idx, expanded, onToggle, onUpdate, onToggleTyp
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Exercise Name</Text>
             <TextInput
-              style={[styles.textInput, styles.textInputMulti]}
-              value={exercise.name}
-              onChangeText={val => onUpdate('name', val)}
-              multiline
+              style={styles.textInput}
+              value={exTitle}
+              onChangeText={val => onUpdate('name', val + (exDetail ? ' - ' + exDetail : ''))}
+              placeholder="e.g. Push-ups"
+              placeholderTextColor={THEME.textMuted}
+            />
+          </View>
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Detail / Subtitle <Text style={styles.inputLabelOptional}>(optional)</Text></Text>
+            <TextInput
+              style={styles.textInput}
+              value={exDetail}
+              onChangeText={val => onUpdate('name', exTitle + (val ? ' - ' + val : ''))}
+              placeholder="e.g. wide grip, slow tempo"
               placeholderTextColor={THEME.textMuted}
             />
           </View>
@@ -619,6 +638,7 @@ const styles = StyleSheet.create({
 
   inputGroup: { marginBottom: 12 },
   inputLabel: { color: THEME.textSecondary, fontSize: FONTS.xs, marginBottom: 5 },
+  inputLabelOptional: { color: THEME.textMuted, fontStyle: 'italic' },
   textInput: {
     backgroundColor: THEME.card, color: THEME.text, borderRadius: 8,
     padding: 10, fontSize: FONTS.sm, borderWidth: 1, borderColor: THEME.border,

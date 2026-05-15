@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,6 +30,8 @@ export default function WorkoutScreen() {
   const [focusMode, setFocusMode] = useState(false);
   const [focusElapsed, setFocusElapsed] = useState(0);
   const [dndStep, setDndStep] = useState('idle');
+  const [showFocusIntro, setShowFocusIntro] = useState(false);
+  const [timerRequest, setTimerRequest] = useState(null);
 
   const intervalRef = useRef(null);
   const startRef = useRef(null);
@@ -97,6 +99,14 @@ export default function WorkoutScreen() {
     }
   }
 
+  function handleFocusFab() {
+    if (focusMode) {
+      setFocusMode(false);
+    } else {
+      setShowFocusIntro(true);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <DayNavigator />
@@ -113,7 +123,7 @@ export default function WorkoutScreen() {
               <TouchableOpacity style={styles.dndChip} onPress={openDNDSettings}>
                 <Ionicons name="notifications-off-outline" size={12} color={THEME.orange} />
                 <Text style={styles.dndChipText}>
-                  {dndStep === 'prompted' ? 'Configuring...' : 'Enable DND'}
+                  {dndStep === 'prompted' ? 'Opening…' : 'Enable DND'}
                 </Text>
               </TouchableOpacity>
             ) : (
@@ -150,7 +160,7 @@ export default function WorkoutScreen() {
             </View>
             <View style={styles.statBox}>
               <Text style={[styles.statValue, { color: THEME.orange }]}>{streak}</Text>
-              <Text style={styles.statLabel}>Streak</Text>
+              <Text style={styles.statLabel}>Streak 🔥</Text>
             </View>
           </View>
         </View>
@@ -188,7 +198,13 @@ export default function WorkoutScreen() {
         )}
 
         {workout.exercises.map((ex, i) => (
-          <ExerciseItem key={i} exercise={ex} index={i} total={totalCount} />
+          <ExerciseItem
+            key={`${currentWeek}-${currentDay}-${i}`}
+            exercise={ex}
+            index={i}
+            total={totalCount}
+            onTimer={setTimerRequest}
+          />
         ))}
 
         {pct === 100 && !isRest && (
@@ -204,14 +220,62 @@ export default function WorkoutScreen() {
 
       <WaterTracker />
       <DailyNotes />
-      <WorkoutTimer />
+      <WorkoutTimer timerRequest={timerRequest} onTimerHandled={() => setTimerRequest(null)} />
 
+      {/* Focus Mode FAB */}
       <TouchableOpacity
         style={[styles.focusFab, focusMode && { backgroundColor: phaseColor }]}
-        onPress={() => setFocusMode(v => !v)}
+        onPress={handleFocusFab}
       >
-        <Ionicons name={focusMode ? 'eye' : 'eye-off-outline'} size={22} color={THEME.background} />
+        <Ionicons name={focusMode ? 'flash' : 'flash-outline'} size={22} color={THEME.background} />
       </TouchableOpacity>
+
+      {/* Focus Mode Intro Sheet */}
+      <Modal
+        visible={showFocusIntro}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowFocusIntro(false)}
+      >
+        <View style={styles.introOverlay}>
+          <View style={styles.introSheet}>
+            <View style={styles.introIcon}>
+              <Ionicons name="flash" size={32} color={phaseColor} />
+            </View>
+            <Text style={styles.introTitle}>Focus Mode</Text>
+            <Text style={styles.introSub}>Stay locked in during your workout</Text>
+
+            <View style={styles.introFeatures}>
+              {[
+                { icon: 'sunny-outline', color: THEME.neon, label: 'Screen stays on', desc: 'No auto-lock during workout' },
+                { icon: 'eye-off-outline', color: THEME.cyan, label: 'Nav bar hides', desc: 'More screen space, swipe to reveal' },
+                { icon: 'notifications-off-outline', color: THEME.orange, label: 'Enable DND', desc: 'Silence notifications (optional)' },
+              ].map(f => (
+                <View key={f.label} style={styles.introFeatureRow}>
+                  <View style={[styles.introFeatureIcon, { backgroundColor: f.color + '22' }]}>
+                    <Ionicons name={f.icon} size={18} color={f.color} />
+                  </View>
+                  <View style={styles.introFeatureText}>
+                    <Text style={styles.introFeatureLabel}>{f.label}</Text>
+                    <Text style={styles.introFeatureDesc}>{f.desc}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={[styles.introActivateBtn, { backgroundColor: phaseColor }]}
+              onPress={() => { setShowFocusIntro(false); setFocusMode(true); }}
+            >
+              <Ionicons name="flash" size={18} color={THEME.background} />
+              <Text style={styles.introActivateText}>Activate Focus Mode</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.introCancelBtn} onPress={() => setShowFocusIntro(false)}>
+              <Text style={styles.introCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -284,9 +348,37 @@ const styles = StyleSheet.create({
   completedEmoji: { fontSize: 40, marginBottom: 8 },
   completedText: { color: THEME.neon, fontSize: FONTS.xl, fontWeight: 'bold', marginBottom: 4 },
   completedSub: { color: THEME.textSecondary, fontSize: FONTS.sm },
+
   focusFab: {
-    position: 'absolute', bottom: 200, right: 20, width: 52, height: 52,
+    position: 'absolute', bottom: 208, right: 20, width: 52, height: 52,
     borderRadius: 26, backgroundColor: THEME.accent, alignItems: 'center', justifyContent: 'center',
     elevation: 6, shadowColor: THEME.accent, shadowOpacity: 0.4, shadowRadius: 8,
   },
+
+  // Focus Mode Intro Modal
+  introOverlay: { flex: 1, backgroundColor: '#000000cc', justifyContent: 'flex-end' },
+  introSheet: {
+    backgroundColor: THEME.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: SPACING.lg, paddingBottom: 40, alignItems: 'center',
+  },
+  introIcon: {
+    width: 64, height: 64, borderRadius: 32,
+    backgroundColor: THEME.card, alignItems: 'center', justifyContent: 'center',
+    marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border,
+  },
+  introTitle: { color: THEME.text, fontSize: FONTS.xxl, fontWeight: 'bold', marginBottom: 4 },
+  introSub: { color: THEME.textSecondary, fontSize: FONTS.sm, marginBottom: SPACING.lg },
+  introFeatures: { width: '100%', gap: 12, marginBottom: SPACING.lg },
+  introFeatureRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  introFeatureIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  introFeatureText: { flex: 1 },
+  introFeatureLabel: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600' },
+  introFeatureDesc: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 1 },
+  introActivateBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    width: '100%', padding: 16, borderRadius: 14, justifyContent: 'center', marginBottom: 10,
+  },
+  introActivateText: { color: THEME.background, fontSize: FONTS.md, fontWeight: 'bold' },
+  introCancelBtn: { padding: 12 },
+  introCancelText: { color: THEME.textSecondary, fontSize: FONTS.sm },
 });

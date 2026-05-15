@@ -13,6 +13,9 @@ ios/build/
 ios/Pods/
 ios/.xcode.env.local
 
+# Release APKs (attach to GitHub Releases, not committed to git)
+*.apk
+
 # Generated icon script (dev only)
 generate-icon.js
 

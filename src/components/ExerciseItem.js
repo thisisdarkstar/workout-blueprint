@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput,
-  Modal, Animated,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
-export default function ExerciseItem({ exercise, index, total }) {
+function parseExerciseName(name) {
+  if (name.includes(' - ')) {
+    const idx = name.indexOf(' - ');
+    return { title: name.slice(0, idx), detail: name.slice(idx + 3) };
+  }
+  if (name.includes(' + ')) {
+    const idx = name.indexOf(' + ');
+    return { title: name.slice(0, idx), detail: name.slice(idx + 3) };
+  }
+  return { title: name, detail: null };
+}
+
+export default function ExerciseItem({ exercise, index, total, onTimer }) {
   const { workoutCompletions, toggleExerciseCompletion, updateExerciseSets, updateExerciseNote } = useApp();
   const completion = workoutCompletions[index] || {};
   const isCompleted = completion.completed === 1;
@@ -21,6 +32,8 @@ export default function ExerciseItem({ exercise, index, total }) {
   const hasDuration = exercise.duration != null;
   const isWarmCool = exercise.name.toLowerCase().startsWith('warm') ||
     exercise.name.toLowerCase().startsWith('cool');
+  const hasNote = logNote.trim().length > 0;
+  const { title: exTitle, detail: exDetail } = parseExerciseName(exercise.name);
 
   async function handleToggle() {
     await toggleExerciseCompletion(index);
@@ -42,50 +55,54 @@ export default function ExerciseItem({ exercise, index, total }) {
 
   return (
     <>
-      <TouchableOpacity
+      <View
         style={[
           styles.container,
           isCompleted && styles.containerDone,
           isWarmCool && styles.containerWarmCool,
         ]}
-        onPress={handleToggle}
-        activeOpacity={0.7}
       >
+        <TouchableOpacity style={styles.mainTouchable} onPress={handleToggle} activeOpacity={0.7}>
         {/* Checkbox */}
         <View style={[styles.checkbox, isCompleted && styles.checkboxDone]}>
-          {isCompleted && <Ionicons name="checkmark" size={14} color={THEME.background} />}
+          {isCompleted && <Ionicons name="checkmark" size={16} color={THEME.background} />}
         </View>
 
         {/* Content */}
         <View style={styles.content}>
-          <Text style={[styles.name, isCompleted && styles.nameDone]} numberOfLines={3}>
-            {exercise.name}
+          <Text style={[styles.name, isCompleted && styles.nameDone]} numberOfLines={2}>
+            {exTitle}
           </Text>
+          {exDetail && (
+            <Text style={[styles.nameDetail, isCompleted && styles.nameDetailDone]} numberOfLines={2}>
+              {exDetail}
+            </Text>
+          )}
 
           {/* Tags row */}
           <View style={styles.tags}>
             {hasDuration && (
               <View style={styles.tag}>
-                <Ionicons name="time-outline" size={11} color={THEME.cyan} />
+                <Ionicons name="time-outline" size={13} color={THEME.cyan} />
                 <Text style={[styles.tagText, { color: THEME.cyan }]}>{exercise.duration}</Text>
               </View>
             )}
             {hasSets && (
               <View style={styles.tag}>
-                <Ionicons name="repeat-outline" size={11} color={THEME.orange} />
+                <Ionicons name="repeat-outline" size={13} color={THEME.orange} />
                 <Text style={[styles.tagText, { color: THEME.orange }]}>
-                  {exercise.sets}x{exercise.reps}
+                  {exercise.sets}×{exercise.reps}
                 </Text>
               </View>
             )}
-            {logNote ? (
+            {hasNote && (
               <View style={styles.tag}>
-                <Ionicons name="document-text-outline" size={11} color={THEME.textSecondary} />
-                <Text style={[styles.tagText, { color: THEME.textSecondary }]} numberOfLines={1}>
+                <Ionicons name="document-text" size={13} color={THEME.orange} />
+                <Text style={[styles.tagText, { color: THEME.orange }]} numberOfLines={1}>
                   {logNote}
                 </Text>
               </View>
-            ) : null}
+            )}
           </View>
 
           {/* Sets counter */}
@@ -93,11 +110,11 @@ export default function ExerciseItem({ exercise, index, total }) {
             <View style={styles.setsRow}>
               <Text style={styles.setsLabel}>Sets: </Text>
               <TouchableOpacity style={styles.setsBtn} onPress={() => handleSets(-1)}>
-                <Ionicons name="remove" size={14} color={THEME.text} />
+                <Ionicons name="remove" size={16} color={THEME.text} />
               </TouchableOpacity>
               <Text style={styles.setsCount}>{setsCompleted}/{exercise.sets}</Text>
               <TouchableOpacity style={styles.setsBtn} onPress={() => handleSets(1)}>
-                <Ionicons name="add" size={14} color={THEME.text} />
+                <Ionicons name="add" size={16} color={THEME.text} />
               </TouchableOpacity>
               <View style={styles.setsProgressBar}>
                 <View
@@ -111,17 +128,31 @@ export default function ExerciseItem({ exercise, index, total }) {
           )}
         </View>
 
-        {/* Log Button */}
-        {!isWarmCool && (
-          <TouchableOpacity
-            style={styles.logBtn}
-            onPress={(e) => { e.stopPropagation?.(); setNoteText(logNote); setShowLog(true); }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="pencil-outline" size={14} color={THEME.textSecondary} />
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
+        </TouchableOpacity>
+        {/* Action buttons — outside main touchable so they don't trigger toggle */}
+        <View style={styles.actions}>
+          {hasDuration && onTimer && (
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => onTimer(exercise.duration)}
+            >
+              <Ionicons name="timer-outline" size={20} color={THEME.cyan} />
+            </TouchableOpacity>
+          )}
+          {!isWarmCool && (
+            <TouchableOpacity
+              style={[styles.actionBtn, hasNote && styles.actionBtnActive]}
+              onPress={() => { setNoteText(logNote); setShowLog(true); }}
+            >
+              <Ionicons
+                name={hasNote ? 'pencil' : 'pencil-outline'}
+                size={20}
+                color={hasNote ? THEME.orange : THEME.textSecondary}
+              />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
 
       {/* Log Modal */}
       <Modal visible={showLog} transparent animationType="slide" onRequestClose={() => setShowLog(false)}>
@@ -133,7 +164,7 @@ export default function ExerciseItem({ exercise, index, total }) {
               style={styles.noteInput}
               value={noteText}
               onChangeText={setNoteText}
-              placeholder="Reps done, weight used, notes..."
+              placeholder="Reps done, weight used, how it felt..."
               placeholderTextColor={THEME.textMuted}
               multiline
               numberOfLines={4}
@@ -163,27 +194,36 @@ const styles = StyleSheet.create({
   containerDone: { backgroundColor: THEME.neon + '11', borderColor: THEME.neon + '44' },
   containerWarmCool: { backgroundColor: THEME.panel, borderColor: THEME.border, borderStyle: 'dashed' },
   checkbox: {
-    width: 22, height: 22, borderRadius: 11, borderWidth: 2,
+    width: 26, height: 26, borderRadius: 13, borderWidth: 2,
     borderColor: THEME.border, alignItems: 'center', justifyContent: 'center', marginRight: 10, marginTop: 1,
   },
   checkboxDone: { backgroundColor: THEME.neon, borderColor: THEME.neon },
+  mainTouchable: { flexDirection: 'row', flex: 1, alignItems: 'flex-start' },
   content: { flex: 1 },
-  name: { color: THEME.text, fontSize: FONTS.sm, lineHeight: 19 },
+  name: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600', lineHeight: 21 },
   nameDone: { color: THEME.textSecondary, textDecorationLine: 'line-through' },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 5 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tagText: { fontSize: FONTS.xs },
-  setsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 6 },
-  setsLabel: { color: THEME.textSecondary, fontSize: FONTS.xs },
+  nameDetail: { color: THEME.textSecondary, fontSize: FONTS.sm, lineHeight: 18, marginTop: 2 },
+  nameDetailDone: { color: THEME.textMuted, textDecorationLine: 'line-through' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tagText: { fontSize: FONTS.sm },
+  setsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 },
+  setsLabel: { color: THEME.textSecondary, fontSize: FONTS.sm },
   setsBtn: {
-    width: 22, height: 22, borderRadius: 11,
+    width: 32, height: 32, borderRadius: 8,
     backgroundColor: THEME.panel, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: THEME.border,
   },
-  setsCount: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600', minWidth: 32, textAlign: 'center' },
-  setsProgressBar: { flex: 1, height: 3, backgroundColor: THEME.border, borderRadius: 2 },
+  setsCount: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600', minWidth: 36, textAlign: 'center' },
+  setsProgressBar: { flex: 1, height: 4, backgroundColor: THEME.border, borderRadius: 2 },
   setsProgressFill: { height: '100%', backgroundColor: THEME.neon, borderRadius: 2 },
-  logBtn: { padding: 4, marginLeft: 4 },
+  actions: { flexDirection: 'column', alignItems: 'center', gap: 6, marginLeft: 6 },
+  actionBtn: {
+    width: 36, height: 36, borderRadius: 8,
+    backgroundColor: THEME.panel, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: THEME.border,
+  },
+  actionBtnActive: { borderColor: THEME.orange + '88', backgroundColor: THEME.orange + '18' },
   modalOverlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: THEME.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: SPACING.md },
   modalTitle: { color: THEME.neon, fontSize: FONTS.lg, fontWeight: 'bold', marginBottom: 4 },

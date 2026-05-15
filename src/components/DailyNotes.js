@@ -11,7 +11,7 @@ export default function DailyNotes() {
   const [text, setText] = useState('');
 
   useEffect(() => {
-    setText(dailyNote?.note || '');
+    if (visible) setText(dailyNote?.note || '');
   }, [dailyNote, visible]);
 
   async function handleSave() {
@@ -78,7 +78,7 @@ export default function DailyNotes() {
 
 const styles = StyleSheet.create({
   fab: {
-    position: 'absolute', bottom: 140, right: 20, width: 52, height: 52,
+    position: 'absolute', bottom: 144, right: 20, width: 52, height: 52,
     borderRadius: 26, backgroundColor: THEME.orange + 'dd', alignItems: 'center', justifyContent: 'center',
     elevation: 6,
   },

@@ -29,7 +29,7 @@ export default function MealItem({ meal }) {
 
       {/* Progress bar */}
       <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${(completedCount / meal.items.length) * 100}%` }]} />
+        <View style={[styles.progressFill, { width: `${meal.items.length > 0 ? (completedCount / meal.items.length) * 100 : 0}%` }]} />
       </View>
 
       {/* Items */}
@@ -38,7 +38,7 @@ export default function MealItem({ meal }) {
         const done = mealCompletions[key]?.completed === 1;
         return (
           <TouchableOpacity
-            key={i}
+            key={key}
             style={styles.item}
             onPress={() => toggleMeal(meal.id, i)}
             activeOpacity={0.7}

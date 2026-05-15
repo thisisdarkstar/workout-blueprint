@@ -13,11 +13,14 @@ export default function WeeklyReview() {
   const isSunday = currentDay === 6;
 
   useEffect(() => {
-    if (weeklyReview) {
+    if (visible && weeklyReview) {
       setRating(weeklyReview.rating || 0);
       setReflection(weeklyReview.reflection || '');
+    } else if (visible) {
+      setRating(0);
+      setReflection('');
     }
-  }, [weeklyReview, visible]);
+  }, [visible]);
 
   async function handleSave() {
     await saveReview(rating, reflection);
@@ -45,22 +48,24 @@ export default function WeeklyReview() {
             </View>
 
             <Text style={styles.question}>How was this week overall?</Text>
-            <View style={styles.stars}>
-              {[1, 2, 3, 4, 5].map(s => (
-                <TouchableOpacity key={s} onPress={() => setRating(s)}>
-                  <Ionicons
-                    name={s <= rating ? 'star' : 'star-outline'}
-                    size={40}
-                    color={s <= rating ? THEME.orange : THEME.border}
-                  />
+            <View style={styles.emojiRow}>
+              {[
+                { val: 1, emoji: '😔', label: 'Terrible' },
+                { val: 2, emoji: '😐', label: 'Okay' },
+                { val: 3, emoji: '🙂', label: 'Good' },
+                { val: 4, emoji: '💪', label: 'Strong' },
+                { val: 5, emoji: '🔥', label: 'Amazing' },
+              ].map(({ val, emoji, label }) => (
+                <TouchableOpacity
+                  key={val}
+                  style={[styles.emojiBtn, rating === val && styles.emojiBtnSelected]}
+                  onPress={() => setRating(val)}
+                >
+                  <Text style={styles.emojiChar}>{emoji}</Text>
+                  <Text style={[styles.emojiLabel, rating === val && { color: THEME.orange }]}>{label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-            {rating > 0 && (
-              <Text style={styles.ratingLabel}>
-                {['', 'Tough week', 'Getting there', 'Solid work', 'Great week!', 'Crushing it! 🔥'][rating]}
-              </Text>
-            )}
 
             <Text style={styles.reflectionLabel}>Reflection (optional)</Text>
             <TextInput
@@ -101,8 +106,14 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
   title: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   question: { color: THEME.text, fontSize: FONTS.md, marginBottom: SPACING.md, textAlign: 'center' },
-  stars: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 8 },
-  ratingLabel: { color: THEME.orange, textAlign: 'center', fontSize: FONTS.md, fontWeight: '600', marginBottom: SPACING.md },
+  emojiRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, marginBottom: SPACING.md },
+  emojiBtn: {
+    flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12,
+    backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border,
+  },
+  emojiBtnSelected: { backgroundColor: THEME.orange + '22', borderColor: THEME.orange },
+  emojiChar: { fontSize: 26 },
+  emojiLabel: { color: THEME.textSecondary, fontSize: 9, marginTop: 3, fontWeight: '600' },
   reflectionLabel: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600', marginBottom: 6 },
   reflectionInput: {
     backgroundColor: THEME.card, color: THEME.text, borderRadius: 10,

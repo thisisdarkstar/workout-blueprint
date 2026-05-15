@@ -6,7 +6,7 @@ import {
   getWaterGlasses, setWaterGlasses,
   getDailyNote, saveDailyNote,
   getWeeklyReview, saveWeeklyReview,
-  getStreakData,
+  getStreakData, getWeeklyWorkoutStats,
   getCustomPlan, saveCustomPlan, clearCustomPlan,
 } from '../database/db';
 import {
@@ -35,6 +35,7 @@ export function AppProvider({ children }) {
   const [dailyNote, setDailyNoteState] = useState(null);
   const [weeklyReview, setWeeklyReviewState] = useState(null);
   const [streak, setStreak] = useState(0);
+  const [weekCompletionDays, setWeekCompletionDays] = useState(new Set());
 
   // Calculate today's week/day from start date
   function calcCurrentWeekDay(start) {
@@ -87,29 +88,47 @@ export function AppProvider({ children }) {
   }, []);
 
   async function loadDayData(week, day) {
-    const [wc, mc, wg, dn, wr] = await Promise.all([
+    const [wc, mc, wg, dn, wr, weekStats] = await Promise.all([
       getWorkoutCompletions(week, day),
       getMealCompletions(week, day),
       getWaterGlasses(week, day),
       getDailyNote(week, day),
       getWeeklyReview(week),
+      getWeeklyWorkoutStats(week),
     ]);
     setWorkoutCompletions(wc);
     setMealCompletions(mc);
     setWaterGlassesState(wg);
     setDailyNoteState(dn);
     setWeeklyReviewState(wr);
+    setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
   }
 
   async function calcStreak() {
     const data = await getStreakData();
-    // Count consecutive training days excluding rest days (day index 6 = Sunday)
+    const completedDates = new Set(data.filter(d => !isRestDay(d.day)).map(d => d.date));
+
     let s = 0;
-    const today = new Date();
-    for (let i = data.length - 1; i >= 0; i--) {
-      const { week, day } = data[i];
-      if (isRestDay(day)) continue;
-      s++;
+    const todayLocal = new Date();
+    todayLocal.setHours(0, 0, 0, 0);
+    const cursor = new Date(todayLocal);
+
+    for (let safety = 0; safety < 200; safety++) {
+      const dow = (cursor.getDay() + 6) % 7; // Mon=0 Sun=6
+      const dateStr = cursor.toISOString().split('T')[0];
+
+      if (isRestDay(dow)) {
+        cursor.setDate(cursor.getDate() - 1);
+        continue;
+      }
+      if (completedDates.has(dateStr)) {
+        s++;
+      } else if (cursor.getTime() === todayLocal.getTime()) {
+        // today not completed yet — don't break the streak
+      } else {
+        break;
+      }
+      cursor.setDate(cursor.getDate() - 1);
     }
     setStreak(s);
   }
@@ -135,8 +154,12 @@ export function AppProvider({ children }) {
     const current = workoutCompletions[exerciseIndex];
     const isCompleted = current?.completed === 1;
     await toggleExercise(currentWeek, currentDay, exerciseIndex, isCompleted);
-    const updated = await getWorkoutCompletions(currentWeek, currentDay);
+    const [updated, weekStats] = await Promise.all([
+      getWorkoutCompletions(currentWeek, currentDay),
+      getWeeklyWorkoutStats(currentWeek),
+    ]);
     setWorkoutCompletions(updated);
+    setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
     await calcStreak();
   }, [currentWeek, currentDay, workoutCompletions]);
 
@@ -256,6 +279,7 @@ export function AppProvider({ children }) {
     streak,
     customPlan,
     workoutCompletions,
+    weekCompletionDays,
     mealCompletions,
     waterGlasses,
     dailyNote,

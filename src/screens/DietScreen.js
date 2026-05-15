@@ -6,6 +6,7 @@ import { THEME, FONTS, SPACING } from '../constants/theme';
 import DayNavigator from '../components/DayNavigator';
 import MealItem from '../components/MealItem';
 import WaterTracker from '../components/WaterTracker';
+import DailyNotes from '../components/DailyNotes';
 
 export default function DietScreen() {
   const { currentDay, mealCompletions, waterGlasses, waterTarget, getEffectiveDiet } = useApp();
@@ -66,10 +67,11 @@ export default function DietScreen() {
           <MealItem key={meal.id} meal={meal} />
         ))}
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: 220 }} />
       </ScrollView>
 
       <WaterTracker />
+      <DailyNotes />
     </SafeAreaView>
   );
 }
@@ -77,8 +79,14 @@ export default function DietScreen() {
 function TargetBox({ label, value, unit, color }) {
   return (
     <View style={[targetStyles.box, { borderTopColor: color }]}>
-      <Text style={[targetStyles.value, { color }]}>{value}</Text>
-      <Text style={targetStyles.unit}>{unit}</Text>
+      <Text
+        style={[targetStyles.valueUnit, { color }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.55}
+      >
+        {value} {unit}
+      </Text>
       <Text style={targetStyles.label}>{label}</Text>
     </View>
   );
@@ -87,11 +95,12 @@ function TargetBox({ label, value, unit, color }) {
 const targetStyles = StyleSheet.create({
   box: {
     flex: 1, backgroundColor: THEME.card, borderRadius: 10, padding: 10,
-    alignItems: 'center', borderTopWidth: 2, borderWidth: 1, borderColor: THEME.border,
+    alignItems: 'center', justifyContent: 'center',
+    borderTopWidth: 2, borderWidth: 1, borderColor: THEME.border,
+    minHeight: 64,
   },
-  value: { fontSize: FONTS.md, fontWeight: 'bold' },
-  unit: { color: THEME.textSecondary, fontSize: FONTS.xs },
-  label: { color: THEME.textSecondary, fontSize: 10, marginTop: 2 },
+  valueUnit: { fontSize: FONTS.md, fontWeight: 'bold', width: '100%', textAlign: 'center' },
+  label: { color: THEME.textSecondary, fontSize: 10, marginTop: 3, textAlign: 'center' },
 });
 
 const styles = StyleSheet.create({

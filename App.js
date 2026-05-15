@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
@@ -22,6 +22,9 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function MainTabs() {
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 60 + insets.bottom;
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -30,7 +33,6 @@ function MainTabs() {
             Workout: focused ? 'barbell' : 'barbell-outline',
             Diet: focused ? 'restaurant' : 'restaurant-outline',
             Stats: focused ? 'bar-chart' : 'bar-chart-outline',
-            Settings: focused ? 'settings' : 'settings-outline',
           };
           return <Ionicons name={icons[route.name]} size={size} color={color} />;
         },
@@ -40,8 +42,9 @@ function MainTabs() {
           backgroundColor: THEME.panel,
           borderTopColor: THEME.border,
           borderTopWidth: 1,
-          paddingBottom: 8,
-          height: 95,
+          height: tabBarHeight,
+          paddingBottom: insets.bottom || 8,
+          paddingTop: 8,
         },
         tabBarLabelStyle: { fontSize: 11 },
         headerShown: false,
@@ -50,7 +53,6 @@ function MainTabs() {
       <Tab.Screen name="Workout" component={WorkoutScreen} />
       <Tab.Screen name="Diet" component={DietScreen} />
       <Tab.Screen name="Stats" component={StatsScreen} />
-      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }
@@ -77,6 +79,7 @@ function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} options={{ animation: 'none' }} />
+      <Stack.Screen name="Settings" component={SettingsScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="PlanEditor" component={PlanEditorScreen} options={{ animation: 'slide_from_right' }} />
     </Stack.Navigator>
   );

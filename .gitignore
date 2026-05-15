@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+
+# Native build outputs
+android/app/build/
+android/.gradle/
+android/build/
+ios/build/
+ios/Pods/
+ios/.xcode.env.local
+
+# Generated icon script (dev only)
+generate-icon.js
+
+# Environment
+.env
+.env.local
+*.env
+
+# Metro
+.metro-health-check*
+
+# OS
+.DS_Store
+Thumbs.db

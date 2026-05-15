@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Workout Tracker",
+    "slug": "workout-tracker",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0a0a",
+    "android": {
+      "package": "com.workouttracker.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0a0a0a"
+      },
+      "permissions": [
+        "android.permission.ACCESS_NOTIFICATION_POLICY"
+      ]
+    },
+    "ios": {
+      "icon": "./assets/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-navigation-bar",
+        {
+          "position": "absolute",
+          "visibility": "visible",
+          "behavior": "overlay-swipe",
+          "backgroundColor": "#0a0a0a"
+        }
+      ]
+    ]
+  }
+}

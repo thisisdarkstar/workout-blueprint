@@ -144,12 +144,6 @@ android {
             useLegacyPackaging (findProperty('expo.useLegacyPackaging')?.toBoolean() ?: false)
         }
     }
-
-    applicationVariants.all { variant ->
-        variant.outputs.all {
-            outputFileName = "WorkoutTracker-v${variant.versionName}.apk"
-        }
-    }
 }
 
 // Apply static values from `gradle.properties` to the `android.packagingOptions`

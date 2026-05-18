@@ -88,6 +88,13 @@ export function AppProvider({ children }) {
   }, []);
 
   async function loadDayData(week, day) {
+    setWorkoutCompletions({});
+    setMealCompletions({});
+    setWaterGlassesState(0);
+    setDailyNoteState(null);
+    setWeeklyReviewState(null);
+    setWeekCompletionDays(new Set());
+
     const [wc, mc, wg, dn, wr, weekStats] = await Promise.all([
       getWorkoutCompletions(week, day),
       getMealCompletions(week, day),

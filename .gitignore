@@ -3,12 +3,15 @@ node_modules/
 
 # Expo
 .expo/
+.expo/settings.json
 dist/
 
 # Native build outputs
 android/app/build/
 android/.gradle/
 android/build/
+android/app/src/debug/
+android/app/src/release/
 ios/build/
 ios/Pods/
 ios/.xcode.env.local
@@ -26,6 +29,15 @@ generate-icon.js
 
 # Metro
 .metro-health-check*
+
+# Logs
+npm-debug.log*
+yarn-error.log*
+
+# Cache
+.cache/
+.npm/
+.yarn/
 
 # OS
 .DS_Store

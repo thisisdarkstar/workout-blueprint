@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarChart } from 'react-native-chart-kit';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
+import { Ionicons } from '@expo/vector-icons';
 import { getPhase, PHASES, DAYS, DAY_TYPES, getWorkoutForDay } from '../data/workoutData';
 import { getWeeklyWorkoutStats, getAllNotes } from '../database/db';
 
@@ -76,10 +77,10 @@ export default function StatsScreen() {
 
         {/* Stats Grid */}
         <View style={styles.grid}>
-          <StatCard value={streak} label="Day Streak" icon="🔥" color={THEME.orange} />
-          <StatCard value={`W${currentWeek}`} label="Current Week" icon="📅" color={THEME.cyan} />
-          <StatCard value={`Ph.${phase}`} label={phaseInfo.name} icon="⭐" color={phaseInfo.color} />
-          <StatCard value={notesCount} label="Notes Written" icon="📝" color={THEME.accent} />
+          <StatCard value={streak} label="Day Streak" icon="flame" color={THEME.orange} />
+          <StatCard value={`W${currentWeek}`} label="Current Week" icon="calendar" color={THEME.cyan} />
+          <StatCard value={`Ph.${phase}`} label={phaseInfo.name} icon="star" color={phaseInfo.color} />
+          <StatCard value={notesCount} label="Notes Written" icon="document-text" color={THEME.accent} />
         </View>
 
         {/* Current Phase */}
@@ -168,7 +169,7 @@ export default function StatsScreen() {
 function StatCard({ value, label, icon, color }) {
   return (
     <View style={[statStyles.card, { borderTopColor: color }]}>
-      <Text style={statStyles.icon}>{icon}</Text>
+      <Ionicons name={icon} size={20} color={color} style={statStyles.icon} />
       <Text style={[statStyles.value, { color }]}>{value}</Text>
       <Text style={statStyles.label}>{label}</Text>
     </View>

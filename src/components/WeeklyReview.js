@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
@@ -59,7 +60,7 @@ export default function WeeklyReview() {
                 <TouchableOpacity
                   key={val}
                   style={[styles.emojiBtn, rating === val && styles.emojiBtnSelected]}
-                  onPress={() => setRating(val)}
+                  onPress={() => { Haptics.selectionAsync(); setRating(val); }}
                 >
                   <Text style={styles.emojiChar}>{emoji}</Text>
                   <Text style={[styles.emojiLabel, rating === val && { color: THEME.orange }]}>{label}</Text>

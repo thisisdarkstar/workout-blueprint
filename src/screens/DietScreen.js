@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, Animated, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
@@ -12,6 +12,7 @@ export default function DietScreen() {
   const { currentDay, mealCompletions, waterGlasses, waterTarget, getEffectiveDiet } = useApp();
 
   const dietPlan = useMemo(() => getEffectiveDiet(currentDay), [currentDay, getEffectiveDiet]);
+  const [refreshing, setRefreshing] = useState(false);
   // Count completed meal items
   const totalItems = dietPlan.meals.reduce((sum, meal) => sum + meal.items.length, 0);
   const completedItems = dietPlan.meals.reduce((sum, meal) => {
@@ -19,7 +20,18 @@ export default function DietScreen() {
   }, 0);
   const pct = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
 
+  const animWidth = useRef(new Animated.Value(pct)).current;
+  useEffect(() => {
+    Animated.timing(animWidth, { toValue: pct, duration: 400, useNativeDriver: false }).start();
+  }, [pct]);
+
   const targets = dietPlan.targets;
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await new Promise(r => setTimeout(r, 600));
+    setRefreshing(false);
+  }, []);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -29,6 +41,7 @@ export default function DietScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
         {/* Header */}
         <View style={styles.header}>
@@ -43,7 +56,7 @@ export default function DietScreen() {
 
         {/* Progress Bar */}
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${pct}%` }]} />
+          <Animated.View style={[styles.progressFill, { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
         </View>
 
         {/* Targets */}

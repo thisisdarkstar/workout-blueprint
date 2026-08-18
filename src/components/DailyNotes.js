@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 import { DAYS } from '../data/workoutData';
@@ -15,6 +16,7 @@ export default function DailyNotes() {
   }, [dailyNote, visible]);
 
   async function handleSave() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await saveNote(text);
     setVisible(false);
   }

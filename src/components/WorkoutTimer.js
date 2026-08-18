@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { THEME, FONTS, SPACING } from '../constants/theme';
+import { setSoundsEnabled, playTick, playPhase, playFinish } from '../utils/sounds';
 
 const PRESETS = [
   { label: '30s', seconds: 30 },
@@ -13,6 +15,13 @@ const PRESETS = [
 ];
 
 // Parse duration string: "5 min" → 300, "30 sec" → 30, "30 sec work / 20 sec rest" → {work:30,rest:20}
+function parseTimeValue(value, unit) {
+  const num = parseFloat(value);
+  if (unit.startsWith('hr')) return num * 3600;
+  if (unit.startsWith('min')) return num * 60;
+  return num;
+}
+
 function parseDuration(str) {
   if (!str) return { type: 'countdown', total: 60 };
   const lower = str.toLowerCase();
@@ -21,10 +30,20 @@ function parseDuration(str) {
   const hiit = lower.match(/(\d+)\s*sec\s+work\s*\/\s*(\d+)\s*sec\s+rest/);
   if (hiit) return { type: 'hiit', work: parseInt(hiit[1]), rest: parseInt(hiit[2]) };
 
+  // Rounds pattern: "8 rounds x 2 min" → rounds × per-round duration
+  const rounds = lower.match(/(\d+)\s*rounds?\s*[x×]\s*(\d+\.?\d*)\s*(hrs?|min|sec)/);
+  if (rounds) return { type: 'countdown', total: Math.round(parseInt(rounds[1]) * parseTimeValue(rounds[2], rounds[3])) };
+
+  // Range pattern: "15-20 min", "7.5-9 hrs" → use the upper bound
+  const range = lower.match(/(\d+\.?\d*)\s*-\s*(\d+\.?\d*)\s*(hrs?|min|sec)/);
+  if (range) return { type: 'countdown', total: Math.round(parseTimeValue(range[2], range[3])) };
+
   const mins = lower.match(/(\d+\.?\d*)\s*min/);
   if (mins) return { type: 'countdown', total: Math.round(parseFloat(mins[1]) * 60) };
   const secs = lower.match(/(\d+)\s*sec/);
   if (secs) return { type: 'countdown', total: parseInt(secs[1]) };
+  const hrs = lower.match(/(\d+\.?\d*)\s*hrs?/);
+  if (hrs) return { type: 'countdown', total: Math.round(parseFloat(hrs[1]) * 3600) };
 
   return { type: 'countdown', total: 60 };
 }
@@ -61,11 +80,17 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
   const [totalSeconds, setTotalSeconds] = useState(60);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   // HIIT state
   const [hiitPhase, setHiitPhase] = useState('work'); // 'work' | 'rest'
   const [hiitRound, setHiitRound] = useState(1);
 
   const intervalRef = useRef(null);
+
+  // Sync sound toggle with the shared sound module
+  useEffect(() => {
+    setSoundsEnabled(soundOn);
+  }, [soundOn]);
 
   // Handle incoming timer request from ExerciseItem
   useEffect(() => {
@@ -100,10 +125,12 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
   useEffect(() => {
     if (running && seconds > 0) {
       intervalRef.current = setInterval(() => {
+        playTick();
         setSeconds(s => {
           if (s <= 1) {
             clearInterval(intervalRef.current);
             if (mode.type === 'hiit') {
+              playPhase();
               setHiitPhase(p => {
                 const next = p === 'work' ? 'rest' : 'work';
                 const nextSecs = next === 'work' ? mode.work : mode.rest;
@@ -114,6 +141,8 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
               });
               return 0;
             } else {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              playFinish();
               setRunning(false);
               setFinished(true);
               return 0;
@@ -129,11 +158,13 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
   }, [running, mode, hiitPhase]);
 
   function toggle() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (finished) { setFinished(false); return; }
     setRunning(r => !r);
   }
 
   function reset() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     clearInterval(intervalRef.current);
     setRunning(false);
     setFinished(false);
@@ -178,9 +209,14 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
               <Text style={styles.title}>
                 {isHiit ? `HIIT Timer · Round ${hiitRound}` : 'Timer'}
               </Text>
-              <TouchableOpacity onPress={handleClose}>
-                <Ionicons name="close" size={24} color={THEME.textSecondary} />
-              </TouchableOpacity>
+              <View style={styles.headerBtns}>
+                <TouchableOpacity onPress={() => setSoundOn(s => !s)} style={styles.soundBtn}>
+                  <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={22} color={soundOn ? THEME.neon : THEME.textSecondary} />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleClose}>
+                  <Ionicons name="close" size={24} color={THEME.textSecondary} />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Presets — only for non-HIIT */}
@@ -265,10 +301,12 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'flex-end' },
   sheet: { backgroundColor: THEME.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.lg, paddingBottom: 40 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
+  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  soundBtn: { padding: 2 },
   title: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   presets: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
-  presetBtn: { flex: 1, padding: 10, backgroundColor: THEME.card, borderRadius: 8, alignItems: 'center', borderWidth: 1, borderColor: THEME.border },
-  presetText: { color: THEME.neon, fontSize: FONTS.sm, fontWeight: '600' },
+  presetBtn: { flex: 1, paddingVertical: 14, paddingHorizontal: 10, backgroundColor: THEME.card, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: THEME.border },
+  presetText: { color: THEME.neon, fontSize: FONTS.md, fontWeight: '700' },
   hiitBadge: {
     alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 8,
     borderRadius: 20, borderWidth: 1, marginBottom: SPACING.sm,

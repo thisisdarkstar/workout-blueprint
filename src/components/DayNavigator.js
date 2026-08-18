@@ -4,6 +4,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
@@ -114,7 +115,7 @@ export default function DayNavigator() {
                   !isSelected && isToday && { borderColor: phaseInfo.color + '88' },
                   di === 6 && !isSelected && styles.dayPillRest,
                 ]}
-                onPress={() => navigateToDay(currentWeek, di)}
+                onPress={() => { Haptics.selectionAsync(); navigateToDay(currentWeek, di); }}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.dayAbbr, isSelected && styles.dayAbbrSelected]}>
@@ -159,7 +160,7 @@ export default function DayNavigator() {
                   <TouchableOpacity
                     key={w}
                     style={[styles.calWeekRow, w === currentWeek && { backgroundColor: phColor + '18', borderColor: phColor + '44' }]}
-                    onPress={() => { navigateToDay(w, currentDay); setModalVisible(false); }}
+                    onPress={() => { Haptics.selectionAsync(); navigateToDay(w, currentDay); setModalVisible(false); }}
                   >
                     <View style={[styles.calWeekDot, { backgroundColor: phColor }]} />
                     <Text style={[styles.calWeekLabel, { color: w === currentWeek ? phColor : THEME.text }]}>

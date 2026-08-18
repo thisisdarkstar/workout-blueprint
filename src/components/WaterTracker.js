@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
@@ -55,7 +56,7 @@ export default function WaterTracker() {
                   <TouchableOpacity
                     key={i}
                     style={[styles.glass, filled && styles.glassFilled]}
-                    onPress={() => updateWater(filled ? i : i + 1)}
+                    onPress={() => { Haptics.selectionAsync(); updateWater(filled ? i : i + 1); }}
                   >
                     <Ionicons
                       name={filled ? 'water' : 'water-outline'}

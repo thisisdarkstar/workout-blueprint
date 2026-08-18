@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
@@ -18,7 +19,7 @@ function parseExerciseName(name) {
   return { title: name, detail: null };
 }
 
-export default function ExerciseItem({ exercise, index, total, onTimer }) {
+function ExerciseItem({ exercise, index, total, onTimer }) {
   const { workoutCompletions, toggleExerciseCompletion, updateExerciseSets, updateExerciseNote } = useApp();
   const completion = workoutCompletions[index] || {};
   const isCompleted = completion.completed === 1;
@@ -36,10 +37,12 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
   const { title: exTitle, detail: exDetail } = parseExerciseName(exercise.name);
 
   async function handleToggle() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await toggleExerciseCompletion(index);
   }
 
   async function handleSets(delta) {
+    Haptics.selectionAsync();
     const max = exercise.sets || 0;
     const newVal = Math.max(0, Math.min(max, setsCompleted + delta));
     await updateExerciseSets(index, newVal);
@@ -239,3 +242,5 @@ const styles = StyleSheet.create({
   saveBtn: { flex: 1, padding: 14, borderRadius: 10, backgroundColor: THEME.neon, alignItems: 'center' },
   saveBtnText: { color: THEME.background, fontWeight: 'bold' },
 });
+
+export default React.memo(ExerciseItem);

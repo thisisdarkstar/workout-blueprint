@@ -1,9 +1,10 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Modal,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Modal, Animated, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as IntentLauncher from 'expo-intent-launcher';
@@ -32,6 +33,7 @@ export default function WorkoutScreen() {
   const [dndStep, setDndStep] = useState('idle');
   const [showFocusIntro, setShowFocusIntro] = useState(false);
   const [timerRequest, setTimerRequest] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const intervalRef = useRef(null);
   const startRef = useRef(null);
@@ -47,6 +49,11 @@ export default function WorkoutScreen() {
   const completedCount = workout.exercises.filter((_, i) => workoutCompletions[i]?.completed === 1).length;
   const totalCount = workout.exercises.length;
   const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  const animWidth = useRef(new Animated.Value(pct)).current;
+  useEffect(() => {
+    Animated.timing(animWidth, { toValue: pct, duration: 400, useNativeDriver: false }).start();
+  }, [pct]);
 
   useEffect(() => {
     if (focusMode) {
@@ -92,6 +99,7 @@ export default function WorkoutScreen() {
   }
 
   async function completeAll() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     for (let i = 0; i < workout.exercises.length; i++) {
       if (!workoutCompletions[i]?.completed) {
         await toggleExerciseCompletion(i);
@@ -105,6 +113,12 @@ export default function WorkoutScreen() {
     } else {
       setShowFocusIntro(true);
     }
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await new Promise(r => setTimeout(r, 600));
+    setRefreshing(false);
   }
 
   return (
@@ -144,6 +158,7 @@ export default function WorkoutScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
         <View style={[styles.statsRow, { marginBottom: SPACING.md }]}>
           <View style={styles.iconContainer}>
@@ -166,7 +181,7 @@ export default function WorkoutScreen() {
         </View>
 
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: phaseColor }]} />
+          <Animated.View style={[styles.progressFill, { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: phaseColor }]} />
         </View>
 
         <View style={styles.sectionHeader}>
@@ -215,7 +230,7 @@ export default function WorkoutScreen() {
           </View>
         )}
 
-        <View style={{ height: 200 }} />
+        <View style={{ height: 280 }} />
       </ScrollView>
 
       <WaterTracker />

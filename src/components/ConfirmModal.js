@@ -21,11 +21,15 @@ export default function ConfirmModal({
   icon = 'warning',
   iconColor = THEME.accent,
   items = [],
+  children = null,
   confirmText = 'Confirm',
   confirmIcon = 'trash-outline',
   confirmColor = THEME.accent,
+  confirmTextColor,
   cancelText = 'Cancel',
   isDestructive = true,
+  singleButton = false,
+  type = 'danger',
 }) {
   const [loading, setLoading] = useState(false);
 
@@ -35,7 +39,16 @@ export default function ConfirmModal({
   useEffect(() => {
     if (visible) {
       setLoading(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      if (type === 'success') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else if (type === 'warning') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      } else if (type === 'info') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
+
       Animated.parallel([
         Animated.timing(opacityAnim, {
           toValue: 1,
@@ -63,16 +76,17 @@ export default function ConfirmModal({
         }),
       ]).start();
     }
-  }, [visible]);
+  }, [visible, type]);
 
   async function handleConfirm() {
     if (loading) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setLoading(true);
     try {
       await onConfirm?.();
     } catch (e) {
       console.error('Confirm error:', e);
+    } finally {
       setLoading(false);
     }
   }
@@ -82,6 +96,10 @@ export default function ConfirmModal({
     Haptics.selectionAsync();
     onClose?.();
   }
+
+  const isSingle = singleButton || !cancelText;
+  const resolvedTextColor = confirmTextColor || (confirmColor === THEME.neon ? THEME.background : '#ffffff');
+  const resolvedBorder = isDestructive ? THEME.accent + '44' : (iconColor ? iconColor + '44' : THEME.border);
 
   return (
     <Modal
@@ -103,7 +121,7 @@ export default function ConfirmModal({
             styles.card,
             {
               transform: [{ scale: scaleAnim }],
-              borderColor: isDestructive ? THEME.accent + '44' : THEME.border,
+              borderColor: resolvedBorder,
             },
           ]}
         >
@@ -137,20 +155,26 @@ export default function ConfirmModal({
             </View>
           )}
 
+          {/* Custom rich children if provided */}
+          {children}
+
           {/* Action Buttons */}
           <View style={styles.btnRow}>
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={handleCancel}
-              disabled={loading}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.cancelBtnText}>{cancelText}</Text>
-            </TouchableOpacity>
+            {!isSingle && (
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={handleCancel}
+                disabled={loading}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.cancelBtnText}>{cancelText}</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={[
                 styles.confirmBtn,
+                isSingle ? { flex: 1 } : { flex: 1.3 },
                 { backgroundColor: confirmColor },
                 loading && { opacity: 0.7 },
               ]}
@@ -159,13 +183,13 @@ export default function ConfirmModal({
               activeOpacity={0.8}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={resolvedTextColor} />
               ) : (
                 <>
                   {confirmIcon && (
-                    <Ionicons name={confirmIcon} size={18} color="#fff" style={{ marginRight: 6 }} />
+                    <Ionicons name={confirmIcon} size={18} color={resolvedTextColor} style={{ marginRight: 6 }} />
                   )}
-                  <Text style={styles.confirmBtnText}>{confirmText}</Text>
+                  <Text style={[styles.confirmBtnText, { color: resolvedTextColor }]}>{confirmText}</Text>
                 </>
               )}
             </TouchableOpacity>

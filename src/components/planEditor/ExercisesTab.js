@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Alert,
+  TextInput,
 } from 'react-native';
+import ConfirmModal from '../ConfirmModal';
 import { Ionicons } from '@expo/vector-icons';
 import { THEME, FONTS, SPACING } from '../../constants/theme';
 import { DAY_TYPES } from '../../data/workoutData';
@@ -15,6 +16,7 @@ export default function ExercisesTab({ workoutPlans, setWorkoutPlans }) {
   const [selectedPhase, setSelectedPhase] = useState(1);
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const [expandedIdx, setExpandedIdx] = useState(null);
+  const [removeExerciseIdx, setRemoveExerciseIdx] = useState(null);
 
   const dayType = DAY_TYPES[selectedDayIdx].type;
   const exercises = workoutPlans[selectedPhase]?.[dayType]?.exercises || [];
@@ -68,20 +70,7 @@ export default function ExercisesTab({ workoutPlans, setWorkoutPlans }) {
   }
 
   function removeExercise(idx) {
-    Alert.alert('Remove Exercise', 'Remove this exercise from the plan?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove', style: 'destructive',
-        onPress: () => {
-          setWorkoutPlans(prev => {
-            const next = deepCopy(prev);
-            next[selectedPhase][dayType].exercises.splice(idx, 1);
-            return next;
-          });
-          setExpandedIdx(null);
-        },
-      },
-    ]);
+    setRemoveExerciseIdx(idx);
   }
 
   return (
@@ -232,6 +221,32 @@ export default function ExercisesTab({ workoutPlans, setWorkoutPlans }) {
       </TouchableOpacity>
 
       <View style={{ height: 40 }} />
+
+      {/* Themed Remove Exercise Confirmation */}
+      <ConfirmModal
+        visible={removeExerciseIdx !== null}
+        onClose={() => setRemoveExerciseIdx(null)}
+        onConfirm={() => {
+          if (removeExerciseIdx !== null) {
+            setWorkoutPlans(prev => {
+              const next = deepCopy(prev);
+              next[selectedPhase][dayType].exercises.splice(removeExerciseIdx, 1);
+              return next;
+            });
+            setExpandedIdx(null);
+            setRemoveExerciseIdx(null);
+          }
+        }}
+        title="Remove Exercise?"
+        subtitle={`Remove "${exercises[removeExerciseIdx]?.name || 'this exercise'}" from this workout plan?`}
+        icon="trash-outline"
+        iconColor={THEME.accent}
+        confirmText="Remove"
+        confirmIcon="trash"
+        confirmColor={THEME.accent}
+        cancelText="Cancel"
+        isDestructive
+      />
     </ScrollView>
   );
 }

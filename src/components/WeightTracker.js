@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  TextInput, FlatList, Alert,
+  TextInput, FlatList,
 } from 'react-native';
+import ConfirmModal from './ConfirmModal';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
@@ -21,6 +22,8 @@ export default function WeightTracker({ compact = false }) {
     latestWeight ? String(latestWeight) : (userProfile?.weight ? String(userProfile.weight) : '70')
   );
   const [note, setNote] = useState('');
+  const [deleteLogId, setDeleteLogId] = useState(null);
+  const [invalidWeightModal, setInvalidWeightModal] = useState(false);
 
   // Initial starting weight
   const startingWeight = useMemo(() => {
@@ -86,7 +89,7 @@ export default function WeightTracker({ compact = false }) {
   async function handleSaveWeighIn() {
     const val = parseFloat(inputWeight);
     if (isNaN(val) || val < 30 || val > 300) {
-      Alert.alert('Invalid Weight', 'Please enter a realistic weight in kg (30 - 300).');
+      setInvalidWeightModal(true);
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -295,12 +298,8 @@ export default function WeightTracker({ compact = false }) {
                           </Text>
                         )}
                         <TouchableOpacity
-                          onPress={() => {
-                            Alert.alert('Delete Log', 'Delete this entry?', [
-                              { text: 'Cancel', style: 'cancel' },
-                              { text: 'Delete', style: 'destructive', onPress: () => deleteWeightLog(item.id) },
-                            ]);
-                          }}
+                          onPress={() => setDeleteLogId(item.id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Ionicons name="trash-outline" size={16} color={THEME.accent + '88'} />
                         </TouchableOpacity>
@@ -313,6 +312,44 @@ export default function WeightTracker({ compact = false }) {
           </View>
         </View>
       </Modal>
+
+      {/* Themed Delete Weight Entry Confirmation Dialog */}
+      <ConfirmModal
+        visible={deleteLogId !== null}
+        onClose={() => setDeleteLogId(null)}
+        onConfirm={async () => {
+          if (deleteLogId) {
+            await deleteWeightLog(deleteLogId);
+            setDeleteLogId(null);
+          }
+        }}
+        title="Delete Weight Entry?"
+        subtitle="This weigh-in log will be permanently removed from your weight history."
+        icon="trash-outline"
+        iconColor={THEME.accent}
+        confirmText="Delete Entry"
+        confirmIcon="trash"
+        confirmColor={THEME.accent}
+        cancelText="Cancel"
+        isDestructive
+      />
+
+      {/* Themed Invalid Weight Dialog */}
+      <ConfirmModal
+        visible={invalidWeightModal}
+        onClose={() => setInvalidWeightModal(false)}
+        onConfirm={() => setInvalidWeightModal(false)}
+        title="Invalid Weight"
+        subtitle="Please enter a realistic body weight between 30 kg and 300 kg."
+        icon="alert-circle-outline"
+        iconColor={THEME.orange}
+        isDestructive={false}
+        singleButton
+        confirmText="Understood"
+        confirmIcon="checkmark"
+        confirmColor={THEME.orange}
+        type="warning"
+      />
     </View>
   );
 }

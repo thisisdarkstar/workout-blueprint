@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Alert, Modal, FlatList,
+  TextInput, Modal, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,6 +29,20 @@ export default function SettingsScreen({ navigation }) {
   const [notes, setNotes] = useState([]);
   const [notesVisible, setNotesVisible] = useState(false);
   const [resetModalVisible, setResetModalVisible] = useState(false);
+
+  // Recalculated Plan Success Modal
+  const [recalcModalVisible, setRecalcModalVisible] = useState(false);
+  const [savedTargetsSummary, setSavedTargetsSummary] = useState(null);
+
+  // Themed Info / Feedback Modal
+  const [infoModal, setInfoModal] = useState({
+    visible: false,
+    title: '',
+    subtitle: '',
+    icon: 'information-circle',
+    color: THEME.neon,
+    type: 'info',
+  });
 
   // Profile Edit Modal State
   const [profileModalVisible, setProfileModalVisible] = useState(false);
@@ -69,11 +83,25 @@ export default function SettingsScreen({ navigation }) {
   async function handleSaveWaterTarget() {
     const val = parseInt(tempWaterTarget);
     if (isNaN(val) || val < 4 || val > 24) {
-      Alert.alert('Invalid', 'Water target must be between 4 and 24 glasses.');
+      setInfoModal({
+        visible: true,
+        title: 'Invalid Target',
+        subtitle: 'Daily water target must be between 4 and 24 glasses.',
+        icon: 'alert-circle-outline',
+        color: THEME.orange,
+        type: 'warning',
+      });
       return;
     }
     await updateWaterTarget(val);
-    Alert.alert('Saved', `Water target set to ${val} glasses.`);
+    setInfoModal({
+      visible: true,
+      title: 'Water Target Saved! 💧',
+      subtitle: `Daily hydration goal set to ${val} glasses (~${(val * 0.25).toFixed(1)}L).`,
+      icon: 'water',
+      color: THEME.cyan,
+      type: 'success',
+    });
   }
 
   // Live calculations for Edit Profile Modal
@@ -109,11 +137,16 @@ export default function SettingsScreen({ navigation }) {
     };
 
     await updateUserProfile(newProfile);
+    setSavedTargetsSummary({
+      calories: previewTargets.trainingCalories,
+      protein: previewTargets.proteinGrams,
+      water: previewTargets.waterLiters,
+      bmi: previewBMI.bmi,
+      bmiLabel: previewBMI.label,
+      goalTitle: activeEditGoalConfig.title,
+    });
     setProfileModalVisible(false);
-    Alert.alert(
-      'Plan Recalculated! 🚀',
-      `Your targets are updated: ${previewTargets.trainingCalories} kcal, ${previewTargets.proteinGrams}g protein. Meals and workouts have been personalized.`
-    );
+    setRecalcModalVisible(true);
   }
 
   function handleReset() {
@@ -498,6 +531,69 @@ export default function SettingsScreen({ navigation }) {
         cancelText="Keep My Progress"
         isDestructive
       />
+
+      {/* Styled Recalculated Plan Success Dialog */}
+      <ConfirmModal
+        visible={recalcModalVisible}
+        onClose={() => setRecalcModalVisible(false)}
+        onConfirm={() => setRecalcModalVisible(false)}
+        title="Plan Recalculated! 🚀"
+        subtitle="Your personalized targets, daily nutrition, and training program have been refreshed."
+        icon="sparkles"
+        iconColor={THEME.neon}
+        isDestructive={false}
+        singleButton
+        confirmText="Let's Crush It! 💪"
+        confirmIcon="checkmark-circle"
+        confirmColor={THEME.neon}
+        confirmTextColor={THEME.background}
+        type="success"
+      >
+        {savedTargetsSummary && (
+          <View style={styles.recalcStatsCard}>
+            <View style={styles.recalcStatsGrid}>
+              <View style={styles.recalcStatItem}>
+                <Ionicons name="flame" size={20} color={THEME.neon} />
+                <Text style={styles.recalcStatVal}>{savedTargetsSummary.calories}</Text>
+                <Text style={styles.recalcStatLbl}>kcal / day</Text>
+              </View>
+              <View style={styles.recalcStatItem}>
+                <Ionicons name="barbell" size={20} color={THEME.orange} />
+                <Text style={[styles.recalcStatVal, { color: THEME.orange }]}>{savedTargetsSummary.protein}g</Text>
+                <Text style={styles.recalcStatLbl}>Protein</Text>
+              </View>
+              <View style={styles.recalcStatItem}>
+                <Ionicons name="water" size={20} color={THEME.cyan} />
+                <Text style={[styles.recalcStatVal, { color: THEME.cyan }]}>{savedTargetsSummary.water}L</Text>
+                <Text style={styles.recalcStatLbl}>Water</Text>
+              </View>
+            </View>
+            <View style={styles.recalcSubRow}>
+              <Text style={styles.recalcSubText}>
+                Goal: <Text style={{ color: THEME.text, fontWeight: 'bold' }}>{savedTargetsSummary.goalTitle}</Text> · BMI: <Text style={{ color: THEME.neon, fontWeight: 'bold' }}>{savedTargetsSummary.bmi}</Text> ({savedTargetsSummary.bmiLabel})
+              </Text>
+            </View>
+          </View>
+        )}
+      </ConfirmModal>
+
+      {/* Styled Feedback / Alert Dialog */}
+      <ConfirmModal
+        visible={infoModal.visible}
+        onClose={() => setInfoModal(prev => ({ ...prev, visible: false }))}
+        onConfirm={() => setInfoModal(prev => ({ ...prev, visible: false }))}
+        title={infoModal.title}
+        subtitle={infoModal.subtitle}
+        icon={infoModal.icon}
+        iconColor={infoModal.color}
+        isDestructive={false}
+        singleButton
+        confirmText="Got It"
+        confirmIcon="checkmark"
+        confirmColor={infoModal.color}
+        confirmTextColor={infoModal.color === THEME.neon ? THEME.background : '#ffffff'}
+        type={infoModal.type}
+      />
     </SafeAreaView>
   );
 }
@@ -611,4 +707,46 @@ const styles = StyleSheet.create({
     paddingVertical: 14, borderRadius: 12,
   },
   saveProfileBtnText: { color: THEME.background, fontSize: FONTS.md, fontWeight: 'bold' },
+
+  // Recalculated Success Stats Card
+  recalcStatsCard: {
+    width: '100%',
+    backgroundColor: THEME.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.neon + '44',
+    padding: 12,
+    marginBottom: SPACING.md,
+  },
+  recalcStatsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  recalcStatItem: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  recalcStatVal: {
+    color: THEME.neon,
+    fontSize: FONTS.lg,
+    fontWeight: '800',
+  },
+  recalcStatLbl: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+  },
+  recalcSubRow: {
+    borderTopWidth: 1,
+    borderTopColor: THEME.border,
+    paddingTop: 8,
+    marginTop: 6,
+    alignItems: 'center',
+  },
+  recalcSubText: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+    textAlign: 'center',
+  },
 });

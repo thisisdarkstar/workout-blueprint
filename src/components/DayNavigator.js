@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  ScrollView,
+  ScrollView, Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -12,14 +12,60 @@ import { PHASES, DAYS, DAY_TYPES, getPhase } from '../data/workoutData';
 
 const DAY_ABBR = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
+function DayPillItem({ abbr, di, isSelected, isToday, hasCompletion, phaseColor, onPress }) {
+  const scaleAnim = useRef(new Animated.Value(isSelected ? 1.05 : 0.94)).current;
+
+  useEffect(() => {
+    Animated.spring(scaleAnim, {
+      toValue: isSelected ? 1.05 : 0.94,
+      friction: 5,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+  }, [isSelected]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        style={[
+          styles.dayPill,
+          isSelected && { backgroundColor: phaseColor, borderColor: phaseColor },
+          !isSelected && isToday && { borderColor: phaseColor + '88' },
+          di === 6 && !isSelected && styles.dayPillRest,
+        ]}
+        onPress={onPress}
+        activeOpacity={0.7}
+      >
+        <Text style={[styles.dayAbbr, isSelected && styles.dayAbbrSelected]}>
+          {abbr}
+        </Text>
+        {hasCompletion && !isSelected && (
+          <View style={[styles.completionDot, { backgroundColor: phaseColor }]} />
+        )}
+        {isSelected && hasCompletion && (
+          <View style={styles.completionDotSelected} />
+        )}
+        {isSelected && !hasCompletion && (
+          <View style={{ width: 5, height: 5 }} />
+        )}
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
 export default function DayNavigator() {
-  const { currentWeek, currentDay, totalWeeks, navigateToDay, goToToday, startDate, weekCompletionDays } = useApp();
+  const {
+    currentWeek, currentDay, totalWeeks,
+    navigateToDay, goToToday, startDate,
+    weekCompletionDays, getEffectivePhases,
+  } = useApp();
   const navigation = useNavigation();
   const [modalVisible, setModalVisible] = useState(false);
   const dayScrollRef = useRef(null);
 
+  const effectivePhases = getEffectivePhases();
   const phase = getPhase(currentWeek);
-  const phaseInfo = PHASES[phase];
+  const phaseInfo = effectivePhases[phase] || PHASES[phase];
   const dayInfo = DAY_TYPES[currentDay];
 
   const todayDay = (new Date().getDay() + 6) % 7;
@@ -101,38 +147,21 @@ export default function DayNavigator() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.dayStrip}
         >
-          {DAY_ABBR.map((abbr, di) => {
-            const isSelected = di === currentDay;
-            const isToday = di === todayDay && isOnToday;
-            const hasCompletion = weekCompletionDays.has(di);
-
-            return (
-              <TouchableOpacity
-                key={di}
-                style={[
-                  styles.dayPill,
-                  isSelected && { backgroundColor: phaseInfo.color, borderColor: phaseInfo.color },
-                  !isSelected && isToday && { borderColor: phaseInfo.color + '88' },
-                  di === 6 && !isSelected && styles.dayPillRest,
-                ]}
-                onPress={() => { Haptics.selectionAsync(); navigateToDay(currentWeek, di); }}
-                activeOpacity={0.7}
-              >
-                <Text style={[styles.dayAbbr, isSelected && styles.dayAbbrSelected]}>
-                  {abbr}
-                </Text>
-                {hasCompletion && !isSelected && (
-                  <View style={[styles.completionDot, { backgroundColor: phaseInfo.color }]} />
-                )}
-                {isSelected && hasCompletion && (
-                  <View style={styles.completionDotSelected} />
-                )}
-                {isSelected && !hasCompletion && (
-                  <View style={{ width: 5, height: 5 }} />
-                )}
-              </TouchableOpacity>
-            );
-          })}
+          {DAY_ABBR.map((abbr, di) => (
+            <DayPillItem
+              key={di}
+              abbr={abbr}
+              di={di}
+              isSelected={di === currentDay}
+              isToday={di === todayDay && isOnToday}
+              hasCompletion={weekCompletionDays.has(di)}
+              phaseColor={phaseInfo.color}
+              onPress={() => {
+                Haptics.selectionAsync();
+                navigateToDay(currentWeek, di);
+              }}
+            />
+          ))}
         </ScrollView>
       </View>
 
@@ -155,7 +184,8 @@ export default function DayNavigator() {
               {Array.from({ length: totalWeeks }, (_, wi) => {
                 const w = wi + 1;
                 const ph = getPhase(w);
-                const phColor = PHASES[ph].color;
+                const phColor = effectivePhases[ph]?.color || PHASES[ph].color;
+                const phName = effectivePhases[ph]?.name || PHASES[ph].name;
                 return (
                   <TouchableOpacity
                     key={w}
@@ -166,7 +196,7 @@ export default function DayNavigator() {
                     <Text style={[styles.calWeekLabel, { color: w === currentWeek ? phColor : THEME.text }]}>
                       Week {w}
                     </Text>
-                    <Text style={styles.calWeekPhase}>{PHASES[ph].name}</Text>
+                    <Text style={styles.calWeekPhase}>{phName}</Text>
                     {w === currentWeek && (
                       <Ionicons name="checkmark" size={16} color={phColor} />
                     )}

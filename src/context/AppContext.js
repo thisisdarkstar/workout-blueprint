@@ -5,14 +5,18 @@ import {
   getMealCompletions, toggleMealItem,
   getWaterGlasses, setWaterGlasses,
   getDailyNote, saveDailyNote,
-  getWeeklyReview, saveWeeklyReview,
+  getWeeklyReview, saveWeeklyReview, getAllReviews,
   getStreakData, getWeeklyWorkoutStats,
   getCustomPlan, saveCustomPlan, clearCustomPlan,
+  getUserProfile, saveUserProfile,
+  logWeight as dbLogWeight, getWeightHistory, deleteWeightLog as dbDeleteWeightLog,
+  getWeeklyMealCompletions, getWeeklyWaterStats, resetAllData,
 } from '../database/db';
 import {
   getPhase, isRestDay, getDayType, getWorkoutForDay, getDietForDay,
   WORKOUT_PLANS, DIET_PLANS, PHASES as DEFAULT_PHASES,
 } from '../data/workoutData';
+import { generateFullPlan } from '../utils/planGenerator';
 
 const AppContext = createContext(null);
 
@@ -25,6 +29,7 @@ export function AppProvider({ children }) {
   const [waterTarget, setWaterTarget] = useState(12);
   const [totalWeeks, setTotalWeeks] = useState(16);
   const [goal, setGoal] = useState('');
+  const [userProfile, setUserProfile] = useState(null);
 
   const [customPlan, setCustomPlan] = useState(null);
 
@@ -36,6 +41,8 @@ export function AppProvider({ children }) {
   const [weeklyReview, setWeeklyReviewState] = useState(null);
   const [streak, setStreak] = useState(0);
   const [weekCompletionDays, setWeekCompletionDays] = useState(new Set());
+  const [weightLogs, setWeightLogs] = useState([]);
+  const [latestWeight, setLatestWeight] = useState(null);
 
   // Calculate today's week/day from start date
   function calcCurrentWeekDay(start) {
@@ -71,6 +78,13 @@ export function AppProvider({ children }) {
 
           const cp = await getCustomPlan();
           setCustomPlan(cp);
+
+          const prof = await getUserProfile();
+          setUserProfile(prof);
+
+          const wHistory = await getWeightHistory();
+          setWeightLogs(wHistory);
+          setLatestWeight(wHistory.length > 0 ? wHistory[0].weight : (prof?.weight ? parseFloat(prof.weight) : null));
 
           const { week, day } = calcCurrentWeekDay(start);
           setCurrentWeek(week);
@@ -212,25 +226,82 @@ export function AppProvider({ children }) {
     setWeeklyReviewState(updated);
   }, [currentWeek]);
 
+  // Body Weight Tracking
+  const loadWeightData = useCallback(async () => {
+    const wHistory = await getWeightHistory();
+    setWeightLogs(wHistory);
+    setLatestWeight(wHistory.length > 0 ? wHistory[0].weight : null);
+  }, []);
+
+  const addWeightLog = useCallback(async (weight, note = '') => {
+    const entry = await dbLogWeight(weight, note);
+    await loadWeightData();
+    return entry;
+  }, [loadWeightData]);
+
+  const removeWeightLog = useCallback(async (id) => {
+    await dbDeleteWeightLog(id);
+    await loadWeightData();
+  }, [loadWeightData]);
+
   // Onboarding completion
   const completeOnboarding = useCallback(async (data) => {
+    let fullPlan = null;
+    const profile = data.profile || null;
+    let waterTargetVal = data.waterTarget || 12;
+
+    if (profile) {
+      fullPlan = generateFullPlan(profile);
+      waterTargetVal = fullPlan.targets.waterGlasses;
+      await saveUserProfile(profile);
+      await saveCustomPlan(fullPlan);
+      setCustomPlan(fullPlan);
+      setUserProfile(profile);
+
+      if (profile.weight) {
+        await dbLogWeight(profile.weight, 'Initial Starting Weight');
+        await loadWeightData();
+      }
+    }
+
     await setSetting('onboarding_complete', '1');
     await setSetting('start_date', data.startDate);
-    await setSetting('water_target', String(data.waterTarget || 12));
+    await setSetting('water_target', String(waterTargetVal));
     await setSetting('total_weeks', String(data.totalWeeks || 16));
-    await setSetting('goal', data.goal || '');
+    const goalText = data.goal || profile?.goalTitle || profile?.goal || '';
+    await setSetting('goal', goalText);
 
     setStartDate(data.startDate);
-    setWaterTarget(data.waterTarget || 12);
+    setWaterTarget(waterTargetVal);
     setTotalWeeks(data.totalWeeks || 16);
-    setGoal(data.goal || '');
+    setGoal(goalText);
 
     const { week, day } = calcCurrentWeekDay(data.startDate);
     setCurrentWeek(week);
     setCurrentDay(day);
     await loadDayData(week, day);
     setOnboardingComplete(true);
-  }, []);
+  }, [loadWeightData]);
+
+  const updateUserProfile = useCallback(async (newProfile) => {
+    const fullPlan = generateFullPlan(newProfile);
+    await saveUserProfile(newProfile);
+    await saveCustomPlan(fullPlan);
+    const goalText = newProfile.goalTitle || newProfile.goal || '';
+    await setSetting('water_target', String(fullPlan.targets.waterGlasses));
+    await setSetting('goal', goalText);
+
+    if (newProfile?.weight) {
+      await dbLogWeight(newProfile.weight, 'Profile Updated');
+      await loadWeightData();
+    }
+
+    setUserProfile(newProfile);
+    setCustomPlan(fullPlan);
+    setWaterTarget(fullPlan.targets.waterGlasses);
+    setGoal(goalText);
+    await loadDayData(currentWeek, currentDay);
+  }, [currentWeek, currentDay, loadWeightData]);
 
   const updateWaterTarget = useCallback(async (target) => {
     await setSetting('water_target', String(target));
@@ -250,6 +321,26 @@ export function AppProvider({ children }) {
   const resetCustomPlan = useCallback(async () => {
     await clearCustomPlan();
     setCustomPlan(null);
+  }, []);
+
+  const resetAllProgress = useCallback(async () => {
+    await resetAllData();
+    setOnboardingComplete(false);
+    setStartDate(null);
+    setWaterTarget(12);
+    setTotalWeeks(16);
+    setGoal('');
+    setUserProfile(null);
+    setCustomPlan(null);
+    setWorkoutCompletions({});
+    setMealCompletions({});
+    setWaterGlassesState(0);
+    setDailyNoteState(null);
+    setWeeklyReviewState(null);
+    setStreak(0);
+    setWeekCompletionDays(new Set());
+    setWeightLogs([]);
+    setLatestWeight(null);
   }, []);
 
   const getEffectiveWorkout = useCallback((week, day) => {
@@ -283,6 +374,7 @@ export function AppProvider({ children }) {
     waterTarget,
     totalWeeks,
     goal,
+    userProfile,
     streak,
     customPlan,
     workoutCompletions,
@@ -301,13 +393,23 @@ export function AppProvider({ children }) {
     saveNote,
     saveReview,
     completeOnboarding,
+    updateUserProfile,
     updateWaterTarget,
     updateGoal,
     updateCustomPlan,
     resetCustomPlan,
+    resetAllProgress,
     getEffectiveWorkout,
     getEffectiveDiet,
     getEffectivePhases,
+    weightLogs,
+    latestWeight,
+    logWeight: addWeightLog,
+    deleteWeightLog: removeWeightLog,
+    loadWeightData,
+    getAllReviews,
+    getWeeklyMealCompletions,
+    getWeeklyWaterStats,
     reloadDayData: () => loadDayData(currentWeek, currentDay),
   };
 

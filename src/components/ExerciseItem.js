@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput, Modal,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -29,7 +29,37 @@ function ExerciseItem({ exercise, index, total, onTimer }) {
   const [showLog, setShowLog] = useState(false);
   const [noteText, setNoteText] = useState(logNote);
 
+  const checkScale = useRef(new Animated.Value(isCompleted ? 1 : 0)).current;
+  const cardScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.spring(checkScale, {
+      toValue: isCompleted ? 1 : 0,
+      friction: 5,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+
+    if (isCompleted) {
+      Animated.sequence([
+        Animated.timing(cardScale, { toValue: 1.02, duration: 100, useNativeDriver: true }),
+        Animated.spring(cardScale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [isCompleted]);
+
   const hasSets = exercise.sets != null;
+  const setsPct = hasSets && exercise.sets > 0 ? (setsCompleted / exercise.sets) * 100 : 0;
+  const setsWidth = useRef(new Animated.Value(setsPct)).current;
+
+  useEffect(() => {
+    Animated.timing(setsWidth, {
+      toValue: setsPct,
+      duration: 200,
+      useNativeDriver: false,
+    }).start();
+  }, [setsPct]);
+
   const hasDuration = exercise.duration != null;
   const isWarmCool = exercise.name.toLowerCase().startsWith('warm') ||
     exercise.name.toLowerCase().startsWith('cool');
@@ -58,17 +88,20 @@ function ExerciseItem({ exercise, index, total, onTimer }) {
 
   return (
     <>
-      <View
+      <Animated.View
         style={[
           styles.container,
           isCompleted && styles.containerDone,
           isWarmCool && styles.containerWarmCool,
+          { transform: [{ scale: cardScale }] },
         ]}
       >
         <TouchableOpacity style={styles.mainTouchable} onPress={handleToggle} activeOpacity={0.7}>
-        {/* Checkbox */}
+        {/* Checkbox with spring bounce */}
         <View style={[styles.checkbox, isCompleted && styles.checkboxDone]}>
-          {isCompleted && <Ionicons name="checkmark" size={16} color={THEME.background} />}
+          <Animated.View style={{ transform: [{ scale: checkScale }] }}>
+            <Ionicons name="checkmark" size={16} color={THEME.background} />
+          </Animated.View>
         </View>
 
         {/* Content */}
@@ -120,13 +153,31 @@ function ExerciseItem({ exercise, index, total, onTimer }) {
                 <Ionicons name="add" size={16} color={THEME.text} />
               </TouchableOpacity>
               <View style={styles.setsProgressBar}>
-                <View
+                <Animated.View
                   style={[
                     styles.setsProgressFill,
-                    { width: `${exercise.sets > 0 ? (setsCompleted / exercise.sets) * 100 : 0}%` },
+                    {
+                      width: setsWidth.interpolate({
+                        inputRange: [0, 100],
+                        outputRange: ['0%', '100%'],
+                      }),
+                    },
                   ]}
                 />
               </View>
+              {onTimer && (
+                <TouchableOpacity
+                  style={styles.restTimerBtn}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onTimer('60 sec');
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="timer-outline" size={12} color={THEME.orange} />
+                  <Text style={styles.restTimerText}>60s</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>
@@ -155,7 +206,7 @@ function ExerciseItem({ exercise, index, total, onTimer }) {
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      </Animated.View>
 
       {/* Log Modal */}
       <Modal visible={showLog} transparent animationType="slide" onRequestClose={() => setShowLog(false)}>
@@ -220,6 +271,22 @@ const styles = StyleSheet.create({
   setsCount: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600', minWidth: 36, textAlign: 'center' },
   setsProgressBar: { flex: 1, height: 4, backgroundColor: THEME.border, borderRadius: 2 },
   setsProgressFill: { height: '100%', backgroundColor: THEME.neon, borderRadius: 2 },
+  restTimerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: THEME.orange + '18',
+    borderWidth: 1,
+    borderColor: THEME.orange + '44',
+  },
+  restTimerText: {
+    color: THEME.orange,
+    fontSize: FONTS.xs,
+    fontWeight: '700',
+  },
   actions: { flexDirection: 'column', alignItems: 'center', gap: 6, marginLeft: 6 },
   actionBtn: {
     width: 36, height: 36, borderRadius: 8,

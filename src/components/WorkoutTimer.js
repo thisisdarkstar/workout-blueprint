@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import {
+  View, Text, StyleSheet, TouchableOpacity, Modal,
+  Animated, PanResponder, Dimensions,
+} from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { THEME, FONTS, SPACING } from '../constants/theme';
+import { THEME, FONTS, SPACING, SHADOWS, RADII } from '../constants/theme';
 import { setSoundsEnabled, playTick, playPhase, playFinish } from '../utils/sounds';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const PRESETS = [
   { label: '30s', seconds: 30 },
@@ -73,8 +78,18 @@ function RingTimer({ seconds, total, color }) {
   );
 }
 
-export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
-  const [visible, setVisible] = useState(false);
+export default function WorkoutTimer({
+  timerRequest,
+  onTimerHandled,
+  visible: controlledVisible,
+  onClose,
+  onOpen,
+  hideFab = false,
+}) {
+  const [internalVisible, setInternalVisible] = useState(false);
+  const isControlled = controlledVisible !== undefined;
+  const visible = isControlled ? controlledVisible : internalVisible;
+
   const [mode, setMode] = useState({ type: 'countdown', total: 60 }); // parsed mode
   const [seconds, setSeconds] = useState(60);
   const [totalSeconds, setTotalSeconds] = useState(60);
@@ -87,6 +102,104 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
 
   const intervalRef = useRef(null);
 
+  // ── Draggable Card PanResponder ──────────────────────────────────────────
+  const cardPan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const cardOffset = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const id = cardPan.addListener(val => {
+      cardOffset.current = val;
+    });
+    return () => cardPan.removeListener(id);
+  }, []);
+
+  const cardPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (evt, gestureState) => {
+        return Math.abs(gestureState.dx) > 3 || Math.abs(gestureState.dy) > 3;
+      },
+      onPanResponderGrant: () => {
+        cardPan.setOffset({
+          x: cardOffset.current.x,
+          y: cardOffset.current.y,
+        });
+        cardPan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event(
+        [null, { dx: cardPan.x, dy: cardPan.y }],
+        { useNativeDriver: false }
+      ),
+      onPanResponderRelease: () => {
+        cardPan.flattenOffset();
+        const maxMoveX = SCREEN_WIDTH * 0.35;
+        const maxMoveY = SCREEN_HEIGHT * 0.35;
+        const clampedX = Math.max(-maxMoveX, Math.min(maxMoveX, cardOffset.current.x));
+        const clampedY = Math.max(-maxMoveY, Math.min(maxMoveY, cardOffset.current.y));
+
+        if (clampedX !== cardOffset.current.x || clampedY !== cardOffset.current.y) {
+          Animated.spring(cardPan, {
+            toValue: { x: clampedX, y: clampedY },
+            friction: 7,
+            tension: 50,
+            useNativeDriver: false,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  // ── Draggable Floating Mini-Bar PanResponder ─────────────────────────────
+  const floatingPan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const floatingOffset = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const id = floatingPan.addListener(val => {
+      floatingOffset.current = val;
+    });
+    return () => floatingPan.removeListener(id);
+  }, []);
+
+  const floatingPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponderCapture: () => false,
+      onMoveShouldSetPanResponder: (evt, gestureState) => {
+        return Math.abs(gestureState.dx) > 6 || Math.abs(gestureState.dy) > 6;
+      },
+      onMoveShouldSetPanResponderCapture: (evt, gestureState) => {
+        return Math.abs(gestureState.dx) > 6 || Math.abs(gestureState.dy) > 6;
+      },
+      onPanResponderGrant: () => {
+        floatingPan.setOffset({
+          x: floatingOffset.current.x,
+          y: floatingOffset.current.y,
+        });
+        floatingPan.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event(
+        [null, { dx: floatingPan.x, dy: floatingPan.y }],
+        { useNativeDriver: false }
+      ),
+      onPanResponderRelease: () => {
+        floatingPan.flattenOffset();
+        const maxMoveX = SCREEN_WIDTH - 120;
+        const maxMoveY = SCREEN_HEIGHT * 0.75;
+        const clampedX = Math.max(-10, Math.min(maxMoveX, floatingOffset.current.x));
+        const clampedY = Math.max(-maxMoveY, Math.min(60, floatingOffset.current.y));
+
+        if (clampedX !== floatingOffset.current.x || clampedY !== floatingOffset.current.y) {
+          Animated.spring(floatingPan, {
+            toValue: { x: clampedX, y: clampedY },
+            friction: 7,
+            tension: 50,
+            useNativeDriver: false,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
   // Sync sound toggle with the shared sound module
   useEffect(() => {
     setSoundsEnabled(soundOn);
@@ -97,7 +210,11 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
     if (timerRequest != null) {
       const parsed = parseDuration(timerRequest);
       applyMode(parsed);
-      setVisible(true);
+      if (isControlled) {
+        onOpen ? onOpen() : setInternalVisible(true);
+      } else {
+        setInternalVisible(true);
+      }
       onTimerHandled?.();
     }
   }, [timerRequest]);
@@ -180,10 +297,27 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
   }
 
   function handleClose() {
+    // Keep timer ticking in background if active!
+    if (!running && (finished || seconds === totalSeconds)) {
+      reset();
+    }
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalVisible(false);
+    }
+  }
+
+  function handleFullStop() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     clearInterval(intervalRef.current);
     setRunning(false);
-    setVisible(false);
     reset();
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalVisible(false);
+    }
   }
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -198,23 +332,60 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
 
   return (
     <>
-      <TouchableOpacity style={styles.fab} onPress={() => setVisible(true)}>
-        <Ionicons name="timer-outline" size={22} color={THEME.background} />
-      </TouchableOpacity>
+      {!hideFab && (
+        <TouchableOpacity style={styles.fab} onPress={() => (isControlled ? onOpen?.() : setInternalVisible(true))}>
+          <Ionicons name="timer-outline" size={22} color={THEME.background} />
+        </TouchableOpacity>
+      )}
 
-      <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        onRequestClose={handleClose}
+        statusBarTranslucent
+      >
         <View style={styles.overlay}>
-          <View style={styles.sheet}>
+          {/* Tap outside to minimize */}
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={handleClose}
+          />
+
+          <Animated.View
+            style={[
+              styles.card,
+              {
+                transform: [
+                  { translateX: cardPan.x },
+                  { translateY: cardPan.y },
+                ],
+              },
+            ]}
+          >
+            {/* Top Draggable Area */}
+            <View {...cardPanResponder.panHandlers} style={styles.dragHandleArea}>
+              <View style={styles.dragPill} />
+              <View style={styles.dragHintRow}>
+                <Ionicons name="move-outline" size={12} color={THEME.textMuted} />
+                <Text style={styles.dragHintText}>Drag to move anywhere</Text>
+              </View>
+            </View>
+
             <View style={styles.header}>
               <Text style={styles.title}>
-                {isHiit ? `HIIT Timer · Round ${hiitRound}` : 'Timer'}
+                {isHiit ? `HIIT Timer · Round ${hiitRound}` : 'Workout Timer'}
               </Text>
               <View style={styles.headerBtns}>
-                <TouchableOpacity onPress={() => setSoundOn(s => !s)} style={styles.soundBtn}>
-                  <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={22} color={soundOn ? THEME.neon : THEME.textSecondary} />
+                <TouchableOpacity onPress={() => setSoundOn(s => !s)} style={styles.headerIconBtn}>
+                  <Ionicons name={soundOn ? 'volume-high' : 'volume-mute'} size={20} color={soundOn ? THEME.neon : THEME.textSecondary} />
                 </TouchableOpacity>
-                <TouchableOpacity onPress={handleClose}>
-                  <Ionicons name="close" size={24} color={THEME.textSecondary} />
+                <TouchableOpacity onPress={handleClose} style={styles.headerIconBtn}>
+                  <Ionicons name="contract-outline" size={20} color={THEME.textSecondary} />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleFullStop} style={styles.headerIconBtn}>
+                  <Ionicons name="close" size={22} color={THEME.textSecondary} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -285,9 +456,54 @@ export default function WorkoutTimer({ timerRequest, onTimerHandled }) {
                 </TouchableOpacity>
               </View>
             )}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
+
+      {/* Minimized Draggable Floating Timer Bar */}
+      {!visible && (running || (seconds > 0 && seconds < totalSeconds)) && (
+        <Animated.View
+          style={[
+            styles.floatingBar,
+            {
+              transform: [
+                { translateX: floatingPan.x },
+                { translateY: floatingPan.y },
+              ],
+            },
+          ]}
+          {...floatingPanResponder.panHandlers}
+        >
+          <View style={styles.floatingGrip}>
+            <Ionicons name="reorder-two" size={18} color={THEME.textMuted} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.floatingContent}
+            onPress={() => (isControlled ? onOpen?.() : setInternalVisible(true))}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.floatingDot, { backgroundColor: ringColor }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.floatingTitle} numberOfLines={1}>
+                {isHiit ? `HIIT R${hiitRound} · ${hiitPhase.toUpperCase()}` : 'Workout Timer'}
+              </Text>
+              <Text style={[styles.floatingClock, { color: ringColor }]}>
+                {mm}:{ss}
+              </Text>
+            </View>
+            <Ionicons name="expand-outline" size={16} color={THEME.textSecondary} style={{ marginRight: 6 }} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[styles.floatingActionBtn, { backgroundColor: ringColor }]} onPress={toggle}>
+            <Ionicons name={running ? 'pause' : 'play'} size={16} color={THEME.background} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.floatingCloseBtn} onPress={handleFullStop}>
+            <Ionicons name="close" size={18} color={THEME.textSecondary} />
+          </TouchableOpacity>
+        </Animated.View>
+      )}
     </>
   );
 }
@@ -298,11 +514,56 @@ const styles = StyleSheet.create({
     borderRadius: 26, backgroundColor: THEME.cyan, alignItems: 'center', justifyContent: 'center',
     elevation: 6, shadowColor: THEME.cyan, shadowOpacity: 0.4, shadowRadius: 8,
   },
-  overlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: THEME.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.lg, paddingBottom: 40 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
-  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
-  soundBtn: { padding: 2 },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.md,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 370,
+    backgroundColor: THEME.panel,
+    borderRadius: RADII.xl,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.lg,
+    paddingTop: 8,
+    borderWidth: 1.5,
+    borderColor: THEME.border,
+    ...SHADOWS.lg,
+  },
+  dragHandleArea: {
+    alignItems: 'center',
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  dragPill: {
+    width: 42,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: THEME.border,
+    marginBottom: 4,
+  },
+  dragHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  dragHintText: {
+    color: THEME.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  headerBtns: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerIconBtn: { padding: 4 },
   title: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   presets: { flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md },
   presetBtn: { flex: 1, paddingVertical: 14, paddingHorizontal: 10, backgroundColor: THEME.card, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: THEME.border },
@@ -324,4 +585,63 @@ const styles = StyleSheet.create({
   adjustRow: { flexDirection: 'row', gap: SPACING.sm },
   adjustBtn: { flex: 1, padding: 12, backgroundColor: THEME.card, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: THEME.border },
   adjustBtnText: { color: THEME.textSecondary, fontWeight: '600' },
+
+  // Floating Minimized Bar
+  floatingBar: {
+    position: 'absolute',
+    bottom: 80,
+    left: 16,
+    right: 80, // leaves room for SpeedDial FAB
+    backgroundColor: THEME.panel,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderColor: THEME.neon + '66',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    zIndex: 99,
+  },
+  floatingContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  floatingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  floatingTitle: {
+    color: THEME.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  floatingClock: {
+    fontSize: FONTS.sm,
+    fontWeight: 'bold',
+    fontVariant: ['tabular-nums'],
+  },
+  floatingActionBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
+  },
+  floatingCloseBtn: {
+    padding: 4,
+  },
+  floatingGrip: {
+    paddingRight: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });

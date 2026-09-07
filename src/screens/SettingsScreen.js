@@ -1,24 +1,64 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, Alert, Modal, FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 import { DAYS } from '../data/workoutData';
-import { getAllNotes, resetAllData } from '../database/db';
+import { getAllNotes } from '../database/db';
+import ConfirmModal from '../components/ConfirmModal';
+import {
+  GOALS,
+  ACTIVITY_LEVELS,
+  calculateTargets,
+  calculateBMI,
+} from '../utils/planGenerator';
 
 export default function SettingsScreen({ navigation }) {
-  const { waterTarget, updateWaterTarget, goal, startDate, currentWeek, totalWeeks, reloadDayData, customPlan } = useApp();
+  const {
+    waterTarget, updateWaterTarget, goal, startDate,
+    currentWeek, totalWeeks, customPlan, userProfile,
+    updateUserProfile, resetAllProgress,
+  } = useApp();
+
   const [tempWaterTarget, setTempWaterTarget] = useState(String(waterTarget));
   const [notes, setNotes] = useState([]);
   const [notesVisible, setNotesVisible] = useState(false);
+  const [resetModalVisible, setResetModalVisible] = useState(false);
+
+  // Profile Edit Modal State
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [editGoal, setEditGoal] = useState(userProfile?.goal || 'muscle');
+  const [editTargetChange, setEditTargetChange] = useState(String(userProfile?.targetChangeKg || '3'));
+  const [editGender, setEditGender] = useState(userProfile?.gender || 'male');
+  const [editAge, setEditAge] = useState(String(userProfile?.age || '25'));
+  const [editHeight, setEditHeight] = useState(String(userProfile?.height || '175'));
+  const [editWeight, setEditWeight] = useState(String(userProfile?.weight || '72'));
+  const [editActivityLevel, setEditActivityLevel] = useState(userProfile?.activityLevel || 'moderate');
 
   useEffect(() => {
     setTempWaterTarget(String(waterTarget));
   }, [waterTarget]);
+
+  useEffect(() => {
+    if (userProfile) {
+      setEditGoal(userProfile.goal || 'muscle');
+      setEditTargetChange(String(userProfile.targetChangeKg || '3'));
+      setEditGender(userProfile.gender || 'male');
+      setEditAge(String(userProfile.age || '25'));
+      setEditHeight(String(userProfile.height || '175'));
+      setEditWeight(String(userProfile.weight || '72'));
+      setEditActivityLevel(userProfile.activityLevel || 'moderate');
+    }
+  }, [userProfile]);
+
+  function triggerHaptic(style = Haptics.ImpactFeedbackStyle.Light) {
+    Haptics.impactAsync(style);
+  }
 
   async function loadNotes() {
     const all = await getAllNotes();
@@ -36,22 +76,54 @@ export default function SettingsScreen({ navigation }) {
     Alert.alert('Saved', `Water target set to ${val} glasses.`);
   }
 
-  function handleReset() {
+  // Live calculations for Edit Profile Modal
+  const activeEditGoalConfig = useMemo(() => {
+    return GOALS.find(g => g.id === editGoal) || GOALS[1];
+  }, [editGoal]);
+
+  const previewProfile = useMemo(() => ({
+    goal: editGoal,
+    goalTitle: activeEditGoalConfig.title,
+    targetChangeKg: parseFloat(editTargetChange) || activeEditGoalConfig.defaultTargetKg,
+    gender: editGender,
+    age: parseInt(editAge) || 25,
+    height: parseFloat(editHeight) || 175,
+    weight: parseFloat(editWeight) || 70,
+    activityLevel: editActivityLevel,
+  }), [editGoal, activeEditGoalConfig, editTargetChange, editGender, editAge, editHeight, editWeight, editActivityLevel]);
+
+  const previewTargets = useMemo(() => calculateTargets(previewProfile), [previewProfile]);
+  const previewBMI = useMemo(() => calculateBMI(previewProfile.weight, previewProfile.height), [previewProfile.weight, previewProfile.height]);
+
+  async function handleSaveProfile() {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    const newProfile = {
+      goal: editGoal,
+      goalTitle: activeEditGoalConfig.title,
+      targetChangeKg: parseFloat(editTargetChange) || activeEditGoalConfig.defaultTargetKg,
+      gender: editGender,
+      age: parseInt(editAge) || 25,
+      height: parseFloat(editHeight) || 175,
+      weight: parseFloat(editWeight) || 70,
+      activityLevel: editActivityLevel,
+    };
+
+    await updateUserProfile(newProfile);
+    setProfileModalVisible(false);
     Alert.alert(
-      'Reset All Data',
-      'This will permanently delete all your workout progress, notes, and settings. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset',
-          style: 'destructive',
-          onPress: async () => {
-            await resetAllData();
-            Alert.alert('Done', 'All data has been cleared. Please restart the app.');
-          },
-        },
-      ]
+      'Plan Recalculated! 🚀',
+      `Your targets are updated: ${previewTargets.trainingCalories} kcal, ${previewTargets.proteinGrams}g protein. Meals and workouts have been personalized.`
     );
+  }
+
+  function handleReset() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setResetModalVisible(true);
+  }
+
+  async function performReset() {
+    await resetAllProgress();
+    setResetModalVisible(false);
   }
 
   const programPct = Math.round(((currentWeek - 1) / totalWeeks) * 100);
@@ -67,13 +139,57 @@ export default function SettingsScreen({ navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Fitness Profile & Targets Card */}
+        <View style={[styles.section, { borderColor: THEME.neon + '44' }]}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWrap}>
+              <Ionicons name="fitness-outline" size={18} color={THEME.neon} />
+              <Text style={styles.sectionTitle}>Fitness Profile</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.editProfileBtn}
+              onPress={() => {
+                triggerHaptic();
+                setProfileModalVisible(true);
+              }}
+            >
+              <Ionicons name="sparkles" size={14} color={THEME.background} />
+              <Text style={styles.editProfileBtnText}>Edit Profile</Text>
+            </TouchableOpacity>
+          </View>
+
+          <InfoRow
+            label="Goal"
+            value={userProfile?.goalTitle || goal || 'Build Lean Muscle'}
+          />
+          <InfoRow
+            label="Biometrics"
+            value={`${userProfile?.gender ? (userProfile.gender === 'male' ? 'Male ♂' : 'Female ♀') : 'Male'} · ${userProfile?.age || 25} yrs · ${userProfile?.height || 175} cm · ${userProfile?.weight || 72} kg`}
+          />
+          {customPlan?.targets ? (
+            <>
+              <InfoRow
+                label="Daily Training Target"
+                value={`${customPlan.targets.trainingCalories} kcal (Rest: ${customPlan.targets.restCalories} kcal)`}
+              />
+              <InfoRow
+                label="Protein Target"
+                value={`${customPlan.targets.proteinGrams}g / day`}
+              />
+              <InfoRow
+                label="Recommended Water"
+                value={`${customPlan.targets.waterLiters} L (${customPlan.targets.waterGlasses} glasses)`}
+              />
+            </>
+          ) : null}
+        </View>
+
         {/* Program Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Program Info</Text>
           <InfoRow label="Start Date" value={startDate ? new Date(startDate).toLocaleDateString('en-IN') : 'Not set'} />
           <InfoRow label="Current Week" value={`Week ${currentWeek} of ${totalWeeks}`} />
           <InfoRow label="Progress" value={`${programPct}%`} />
-          {goal ? <InfoRow label="Goal" value={goal} /> : null}
         </View>
 
         {/* Water Target */}
@@ -140,6 +256,194 @@ export default function SettingsScreen({ navigation }) {
         <View style={{ height: 40 }} />
       </ScrollView>
 
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={profileModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setProfileModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { maxHeight: '90%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="sparkles" size={20} color={THEME.neon} />
+                <Text style={styles.modalTitle}>Edit Profile & Recalculate</Text>
+              </View>
+              <TouchableOpacity onPress={() => setProfileModalVisible(false)}>
+                <Ionicons name="close" size={24} color={THEME.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {/* Goal Selector */}
+              <Text style={styles.label}>Primary Goal</Text>
+              <View style={styles.goalPillsRow}>
+                {GOALS.map(g => {
+                  const isSel = editGoal === g.id;
+                  return (
+                    <TouchableOpacity
+                      key={g.id}
+                      style={[
+                        styles.goalPill,
+                        isSel && { borderColor: g.color, backgroundColor: g.color + '20' },
+                      ]}
+                      onPress={() => {
+                        triggerHaptic();
+                        setEditGoal(g.id);
+                        setEditTargetChange(String(g.defaultTargetKg));
+                      }}
+                    >
+                      <Ionicons name={g.icon} size={16} color={isSel ? g.color : THEME.textSecondary} />
+                      <Text style={[styles.goalPillText, isSel && { color: g.color, fontWeight: 'bold' }]}>
+                        {g.title.split(' ')[0]} {g.title.split(' ')[1] || ''}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Target Change */}
+              <Text style={styles.label}>{activeEditGoalConfig.targetLabel} (kg)</Text>
+              <View style={styles.targetRow}>
+                <TextInput
+                  style={[styles.input, { width: 80, textAlign: 'center', fontWeight: 'bold' }]}
+                  value={editTargetChange}
+                  onChangeText={setEditTargetChange}
+                  keyboardType="numeric"
+                  maxLength={4}
+                />
+                <Text style={styles.unitText}>kg</Text>
+              </View>
+
+              {/* Gender */}
+              <Text style={styles.label}>Biological Sex</Text>
+              <View style={styles.genderRow}>
+                {['male', 'female'].map(g => (
+                  <TouchableOpacity
+                    key={g}
+                    style={[
+                      styles.genderBtn,
+                      editGender === g && { backgroundColor: activeEditGoalConfig.color, borderColor: activeEditGoalConfig.color },
+                    ]}
+                    onPress={() => {
+                      triggerHaptic();
+                      setEditGender(g);
+                    }}
+                  >
+                    <Text style={[
+                      styles.genderBtnText,
+                      editGender === g && { color: THEME.background, fontWeight: 'bold' },
+                    ]}>
+                      {g === 'male' ? 'Male ♂' : 'Female ♀'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Biometrics Grid */}
+              <View style={styles.bioGrid}>
+                <View style={styles.bioCol}>
+                  <Text style={styles.label}>Age</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editAge}
+                    onChangeText={setEditAge}
+                    keyboardType="numeric"
+                    maxLength={3}
+                  />
+                </View>
+                <View style={styles.bioCol}>
+                  <Text style={styles.label}>Height (cm)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editHeight}
+                    onChangeText={setEditHeight}
+                    keyboardType="numeric"
+                    maxLength={3}
+                  />
+                </View>
+                <View style={styles.bioCol}>
+                  <Text style={styles.label}>Weight (kg)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={editWeight}
+                    onChangeText={setEditWeight}
+                    keyboardType="numeric"
+                    maxLength={4}
+                  />
+                </View>
+              </View>
+
+              {/* Activity Level */}
+              <Text style={styles.label}>Activity Level</Text>
+              <View style={{ gap: 6, marginBottom: SPACING.md }}>
+                {ACTIVITY_LEVELS.map(lvl => (
+                  <TouchableOpacity
+                    key={lvl.id}
+                    style={[
+                      styles.activityRow,
+                      editActivityLevel === lvl.id && { borderColor: activeEditGoalConfig.color, backgroundColor: activeEditGoalConfig.color + '15' },
+                    ]}
+                    onPress={() => {
+                      triggerHaptic();
+                      setEditActivityLevel(lvl.id);
+                    }}
+                  >
+                    <View>
+                      <Text style={[styles.activityLabel, editActivityLevel === lvl.id && { color: activeEditGoalConfig.color, fontWeight: 'bold' }]}>
+                        {lvl.label}
+                      </Text>
+                      <Text style={styles.activityDesc}>{lvl.desc}</Text>
+                    </View>
+                    {editActivityLevel === lvl.id && (
+                      <Ionicons name="checkmark-circle" size={18} color={activeEditGoalConfig.color} />
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* Recalculated Targets Preview */}
+              <View style={[styles.previewBox, { borderColor: activeEditGoalConfig.color + '66' }]}>
+                <Text style={[styles.previewHeading, { color: activeEditGoalConfig.color }]}>Recalculated Daily Targets</Text>
+                <View style={styles.previewNumbers}>
+                  <View style={styles.previewNumItem}>
+                    <Text style={[styles.previewNumVal, { color: activeEditGoalConfig.color }]}>
+                      {previewTargets.trainingCalories}
+                    </Text>
+                    <Text style={styles.previewNumLbl}>kcal / day</Text>
+                  </View>
+                  <View style={styles.previewNumItem}>
+                    <Text style={[styles.previewNumVal, { color: THEME.orange }]}>
+                      {previewTargets.proteinGrams}g
+                    </Text>
+                    <Text style={styles.previewNumLbl}>Protein</Text>
+                  </View>
+                  <View style={styles.previewNumItem}>
+                    <Text style={[styles.previewNumVal, { color: THEME.cyan }]}>
+                      {previewTargets.waterLiters}L
+                    </Text>
+                    <Text style={styles.previewNumLbl}>Hydration</Text>
+                  </View>
+                </View>
+                <Text style={styles.previewSub}>
+                  BMI: {previewBMI.bmi} ({previewBMI.label}) · TDEE: {previewTargets.tdee} kcal
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.saveProfileBtn, { backgroundColor: activeEditGoalConfig.color }]}
+                onPress={handleSaveProfile}
+              >
+                <Ionicons name="checkmark" size={20} color={THEME.background} />
+                <Text style={styles.saveProfileBtnText}>Save & Recalculate Plan</Text>
+              </TouchableOpacity>
+              <View style={{ height: 30 }} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       {/* Notes Modal */}
       <Modal visible={notesVisible} transparent animationType="slide" onRequestClose={() => setNotesVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -171,6 +475,29 @@ export default function SettingsScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+
+      {/* Styled Reset Confirmation Dialog */}
+      <ConfirmModal
+        visible={resetModalVisible}
+        onClose={() => setResetModalVisible(false)}
+        onConfirm={performReset}
+        title="Reset All Progress?"
+        subtitle="This will permanently delete your entire workout and nutrition history. This cannot be undone."
+        icon="alert-circle"
+        iconColor={THEME.accent}
+        items={[
+          'All completed workout days and logged sets',
+          'Meal completions and personalized nutrition targets',
+          'Daily hydration logs and water history',
+          'Body weight logs, milestones, and BMI history',
+          'Daily workout notes and weekly reflections',
+        ]}
+        confirmText="Reset Everything"
+        confirmIcon="trash"
+        confirmColor={THEME.accent}
+        cancelText="Keep My Progress"
+        isDestructive
+      />
     </SafeAreaView>
   );
 }
@@ -200,7 +527,14 @@ const styles = StyleSheet.create({
   screenTitle: { flex: 1, color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', textAlign: 'center' },
   content: { padding: SPACING.md },
   section: { backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border },
-  sectionTitle: { color: THEME.text, fontSize: FONTS.md, fontWeight: 'bold', marginBottom: SPACING.sm },
+  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm },
+  sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sectionTitle: { color: THEME.text, fontSize: FONTS.md, fontWeight: 'bold' },
+  editProfileBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: THEME.neon, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+  },
+  editProfileBtnText: { color: THEME.background, fontSize: FONTS.xs, fontWeight: 'bold' },
   waterRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
   waterInput: {
     width: 60, backgroundColor: THEME.panel, color: THEME.text,
@@ -233,4 +567,48 @@ const styles = StyleSheet.create({
   noteWeekDay: { color: THEME.neon, fontSize: FONTS.xs, fontWeight: '600' },
   noteDate: { color: THEME.textMuted, fontSize: FONTS.xs },
   noteText: { color: THEME.text, fontSize: FONTS.sm, lineHeight: 20 },
+
+  // Edit Modal Styles
+  label: { color: THEME.text, fontSize: FONTS.xs, fontWeight: 'bold', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  goalPillsRow: { flexDirection: 'row', gap: 6, marginBottom: SPACING.md },
+  goalPill: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: THEME.card, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: THEME.border,
+  },
+  goalPillText: { color: THEME.textSecondary, fontSize: FONTS.xs },
+  targetRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.md },
+  unitText: { color: THEME.textSecondary, fontSize: FONTS.md, fontWeight: '600' },
+  genderRow: { flexDirection: 'row', gap: 8, marginBottom: SPACING.md },
+  genderBtn: {
+    flex: 1, paddingVertical: 10, borderRadius: 8, backgroundColor: THEME.card,
+    alignItems: 'center', borderWidth: 1, borderColor: THEME.border,
+  },
+  genderBtnText: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600' },
+  bioGrid: { flexDirection: 'row', gap: 8, marginBottom: SPACING.md },
+  bioCol: { flex: 1 },
+  input: {
+    backgroundColor: THEME.card, color: THEME.text, borderRadius: 8,
+    padding: 10, fontSize: FONTS.md, borderWidth: 1, borderColor: THEME.border,
+  },
+  activityRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: THEME.card, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: THEME.border,
+  },
+  activityLabel: { color: THEME.text, fontSize: FONTS.sm },
+  activityDesc: { color: THEME.textMuted, fontSize: FONTS.xs },
+  previewBox: {
+    backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md,
+    borderWidth: 1.5, marginBottom: SPACING.md,
+  },
+  previewHeading: { fontSize: FONTS.xs, fontWeight: 'bold', textTransform: 'uppercase', marginBottom: SPACING.xs },
+  previewNumbers: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: SPACING.xs },
+  previewNumItem: { alignItems: 'center' },
+  previewNumVal: { fontSize: FONTS.xl, fontWeight: 'bold' },
+  previewNumLbl: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 2 },
+  previewSub: { color: THEME.textMuted, fontSize: FONTS.xs, textAlign: 'center', marginTop: SPACING.xs },
+  saveProfileBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: 12,
+  },
+  saveProfileBtnText: { color: THEME.background, fontSize: FONTS.md, fontWeight: 'bold' },
 });

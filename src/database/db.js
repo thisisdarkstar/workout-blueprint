@@ -61,6 +61,13 @@ async function initSchema(db) {
       reflection TEXT,
       timestamp TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS body_weight_logs (
+      id TEXT PRIMARY KEY,
+      weight REAL,
+      timestamp TEXT,
+      note TEXT DEFAULT ''
+    );
   `);
 }
 
@@ -241,7 +248,57 @@ export async function saveWeeklyReview(week, rating, reflection) {
   );
 }
 
-// ── Stats ──────────────────────────────────────────────────────────────────────
+export async function getAllReviews() {
+  const db = await getDb();
+  return await db.getAllAsync('SELECT * FROM weekly_reviews ORDER BY week DESC');
+}
+
+// ── Body Weight Tracking ───────────────────────────────────────────────────────
+
+export async function logWeight(weight, note = '') {
+  const db = await getDb();
+  const id = `${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
+  const timestamp = new Date().toISOString();
+  await db.runAsync(
+    'INSERT INTO body_weight_logs (id, weight, timestamp, note) VALUES (?, ?, ?, ?)',
+    [id, parseFloat(weight), timestamp, note]
+  );
+  return { id, weight: parseFloat(weight), timestamp, note };
+}
+
+export async function getWeightHistory() {
+  const db = await getDb();
+  return await db.getAllAsync('SELECT * FROM body_weight_logs ORDER BY timestamp DESC');
+}
+
+export async function getLatestWeight() {
+  const db = await getDb();
+  const row = await db.getFirstAsync('SELECT * FROM body_weight_logs ORDER BY timestamp DESC LIMIT 1');
+  return row || null;
+}
+
+export async function deleteWeightLog(id) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM body_weight_logs WHERE id = ?', [id]);
+}
+
+// ── Stats & Analytics ──────────────────────────────────────────────────────────
+
+export async function getWeeklyMealCompletions(week) {
+  const db = await getDb();
+  return await db.getAllAsync(
+    'SELECT * FROM meal_completions WHERE week = ? AND completed = 1',
+    [week]
+  );
+}
+
+export async function getWeeklyWaterStats(week) {
+  const db = await getDb();
+  return await db.getAllAsync(
+    'SELECT day, glasses FROM water_tracking WHERE week = ?',
+    [week]
+  );
+}
 
 export async function getStreakData() {
   const db = await getDb();
@@ -276,6 +333,16 @@ export async function clearCustomPlan() {
   await db.runAsync('DELETE FROM settings WHERE key = ?', ['custom_plan']);
 }
 
+export async function getUserProfile() {
+  const json = await getSetting('user_profile');
+  if (!json) return null;
+  try { return JSON.parse(json); } catch { return null; }
+}
+
+export async function saveUserProfile(profile) {
+  await setSetting('user_profile', JSON.stringify(profile));
+}
+
 // ── Reset ──────────────────────────────────────────────────────────────────────
 
 export async function resetAllData() {
@@ -287,5 +354,6 @@ export async function resetAllData() {
     DELETE FROM water_tracking;
     DELETE FROM daily_notes;
     DELETE FROM weekly_reviews;
+    DELETE FROM body_weight_logs;
   `);
 }

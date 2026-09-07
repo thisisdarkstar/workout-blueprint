@@ -18,6 +18,7 @@ import DailyNotes from '../components/DailyNotes';
 import WorkoutTimer from '../components/WorkoutTimer';
 import WeeklyReview from '../components/WeeklyReview';
 import AppIcon from '../components/AppIcon';
+import SpeedDialFab from '../components/SpeedDialFab';
 
 const KEEP_AWAKE_TAG = 'focus-mode';
 
@@ -26,6 +27,7 @@ export default function WorkoutScreen() {
     currentWeek, currentDay, workoutCompletions,
     toggleExerciseCompletion, streak,
     getEffectiveWorkout, getEffectivePhases,
+    dailyNote, waterGlasses,
   } = useApp();
 
   const [focusMode, setFocusMode] = useState(false);
@@ -34,6 +36,9 @@ export default function WorkoutScreen() {
   const [showFocusIntro, setShowFocusIntro] = useState(false);
   const [timerRequest, setTimerRequest] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [waterVisible, setWaterVisible] = useState(false);
+  const [notesVisible, setNotesVisible] = useState(false);
+  const [timerVisible, setTimerVisible] = useState(false);
 
   const intervalRef = useRef(null);
   const startRef = useRef(null);
@@ -54,6 +59,19 @@ export default function WorkoutScreen() {
   useEffect(() => {
     Animated.timing(animWidth, { toValue: pct, duration: 400, useNativeDriver: false }).start();
   }, [pct]);
+
+  const completionAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (pct === 100 && !isRest) {
+      completionAnim.setValue(0);
+      Animated.spring(completionAnim, {
+        toValue: 1,
+        friction: 5,
+        tension: 80,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [pct, isRest]);
 
   useEffect(() => {
     if (focusMode) {
@@ -114,6 +132,46 @@ export default function WorkoutScreen() {
       setShowFocusIntro(true);
     }
   }
+
+  const hasNote = !!dailyNote?.note;
+  const fabActions = useMemo(() => [
+    {
+      id: 'focus',
+      icon: focusMode ? 'flash' : 'flash-outline',
+      color: focusMode ? phaseColor : THEME.accent,
+      label: focusMode ? 'Exit Focus' : 'Focus Mode',
+      onPress: handleFocusFab,
+      active: focusMode,
+      badge: focusMode ? 'ON' : undefined,
+      badgeColor: phaseColor,
+    },
+    {
+      id: 'notes',
+      icon: hasNote ? 'document-text' : 'document-text-outline',
+      color: THEME.orange,
+      label: 'Daily Note',
+      onPress: () => setNotesVisible(true),
+      active: hasNote,
+      badge: hasNote ? '✓' : undefined,
+      badgeColor: THEME.orange,
+    },
+    {
+      id: 'water',
+      icon: 'water-outline',
+      color: THEME.cyan,
+      label: 'Water Intake',
+      onPress: () => setWaterVisible(true),
+      badge: waterGlasses > 0 ? waterGlasses : undefined,
+      badgeColor: THEME.neon,
+    },
+    {
+      id: 'timer',
+      icon: 'timer-outline',
+      color: '#4fc3f7',
+      label: 'Workout Timer',
+      onPress: () => setTimerVisible(true),
+    },
+  ], [focusMode, phaseColor, hasNote, waterGlasses]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -223,27 +281,53 @@ export default function WorkoutScreen() {
         ))}
 
         {pct === 100 && !isRest && (
-          <View style={styles.completedBanner}>
+          <Animated.View style={[
+            styles.completedBanner,
+            {
+              opacity: completionAnim,
+              transform: [
+                {
+                  scale: completionAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.85, 1],
+                  }),
+                },
+              ],
+            },
+          ]}>
             <Text style={styles.completedEmoji}>🎉</Text>
             <Text style={styles.completedText}>Workout Complete!</Text>
             <Text style={styles.completedSub}>Week {currentWeek}, {DAYS[currentDay]} done. Keep it up!</Text>
-          </View>
+          </Animated.View>
         )}
 
-        <View style={{ height: 280 }} />
+        <View style={{ height: 90 }} />
       </ScrollView>
 
-      <WaterTracker />
-      <DailyNotes />
-      <WorkoutTimer timerRequest={timerRequest} onTimerHandled={() => setTimerRequest(null)} />
+      <WaterTracker
+        visible={waterVisible}
+        onClose={() => setWaterVisible(false)}
+        hideFab
+      />
+      <DailyNotes
+        visible={notesVisible}
+        onClose={() => setNotesVisible(false)}
+        hideFab
+      />
+      <WorkoutTimer
+        timerRequest={timerRequest}
+        onTimerHandled={() => setTimerRequest(null)}
+        visible={timerVisible}
+        onClose={() => setTimerVisible(false)}
+        onOpen={() => setTimerVisible(true)}
+        hideFab
+      />
 
-      {/* Focus Mode FAB */}
-      <TouchableOpacity
-        style={[styles.focusFab, focusMode && { backgroundColor: phaseColor }]}
-        onPress={handleFocusFab}
-      >
-        <Ionicons name={focusMode ? 'flash' : 'flash-outline'} size={22} color={THEME.background} />
-      </TouchableOpacity>
+      <SpeedDialFab
+        actions={fabActions}
+        hasActiveIndicator={focusMode}
+        mainColor={phaseColor}
+      />
 
       {/* Focus Mode Intro Sheet */}
       <Modal
@@ -363,12 +447,6 @@ const styles = StyleSheet.create({
   completedEmoji: { fontSize: 40, marginBottom: 8 },
   completedText: { color: THEME.neon, fontSize: FONTS.xl, fontWeight: 'bold', marginBottom: 4 },
   completedSub: { color: THEME.textSecondary, fontSize: FONTS.sm },
-
-  focusFab: {
-    position: 'absolute', bottom: 208, right: 20, width: 52, height: 52,
-    borderRadius: 26, backgroundColor: THEME.accent, alignItems: 'center', justifyContent: 'center',
-    elevation: 6, shadowColor: THEME.accent, shadowOpacity: 0.4, shadowRadius: 8,
-  },
 
   // Focus Mode Intro Modal
   introOverlay: { flex: 1, backgroundColor: '#000000cc', justifyContent: 'flex-end' },

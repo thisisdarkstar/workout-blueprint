@@ -1,38 +1,65 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 import { DAYS } from '../data/workoutData';
 
-export default function DailyNotes() {
+const QUICK_TAGS = [
+  '💪 Felt Strong',
+  '⚡ High Energy',
+  '🥊 Fast Hands',
+  '🔥 Great Pump',
+  '😴 Low Energy',
+  '🩹 Sore Joints',
+];
+
+export default function DailyNotes({ visible: controlledVisible, onClose, hideFab = false }) {
   const { currentWeek, currentDay, dailyNote, saveNote } = useApp();
-  const [visible, setVisible] = useState(false);
+  const [internalVisible, setInternalVisible] = useState(false);
   const [text, setText] = useState('');
+
+  const isControlled = controlledVisible !== undefined;
+  const visible = isControlled ? controlledVisible : internalVisible;
+
+  const handleClose = () => {
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalVisible(false);
+    }
+  };
 
   useEffect(() => {
     if (visible) setText(dailyNote?.note || '');
   }, [dailyNote, visible]);
 
+  function addTag(tag) {
+    Haptics.selectionAsync();
+    setText(prev => (prev.trim() ? `${prev.trim()}\n${tag}` : tag));
+  }
+
   async function handleSave() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await saveNote(text);
-    setVisible(false);
+    handleClose();
   }
 
   const hasNote = !!dailyNote?.note;
 
   return (
     <>
-      <TouchableOpacity
-        style={[styles.fab, hasNote && styles.fabActive]}
-        onPress={() => setVisible(true)}
-      >
-        <Ionicons name={hasNote ? 'document-text' : 'document-text-outline'} size={22} color={THEME.background} />
-      </TouchableOpacity>
+      {!hideFab && (
+        <TouchableOpacity
+          style={[styles.fab, hasNote && styles.fabActive]}
+          onPress={() => setInternalVisible(true)}
+        >
+          <Ionicons name={hasNote ? 'document-text' : 'document-text-outline'} size={22} color={THEME.background} />
+        </TouchableOpacity>
+      )}
 
-      <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.header}>
@@ -40,10 +67,24 @@ export default function DailyNotes() {
                 <Text style={styles.title}>Daily Notes</Text>
                 <Text style={styles.subtitle}>Week {currentWeek} • {DAYS[currentDay]}</Text>
               </View>
-              <TouchableOpacity onPress={() => setVisible(false)}>
+              <TouchableOpacity onPress={handleClose}>
                 <Ionicons name="close" size={24} color={THEME.textSecondary} />
               </TouchableOpacity>
             </View>
+
+            {/* Quick Mood & Energy Chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsScroll}>
+              {QUICK_TAGS.map(tag => (
+                <TouchableOpacity
+                  key={tag}
+                  style={styles.tagChip}
+                  onPress={() => addTag(tag)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.tagChipText}>{tag}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             <TextInput
               style={styles.noteInput}
@@ -64,7 +105,7 @@ export default function DailyNotes() {
             )}
 
             <View style={styles.buttons}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setVisible(false)}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={handleClose}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
@@ -90,6 +131,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.md },
   title: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   subtitle: { color: THEME.textSecondary, fontSize: FONTS.sm, marginTop: 2 },
+  tagsScroll: { marginBottom: 12 },
+  tagChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: THEME.card,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    marginRight: 8,
+  },
+  tagChipText: { color: THEME.textSecondary, fontSize: FONTS.xs, fontWeight: '600' },
   noteInput: {
     backgroundColor: THEME.card, color: THEME.text, borderRadius: 10,
     padding: 14, fontSize: FONTS.md, borderWidth: 1, borderColor: THEME.border,

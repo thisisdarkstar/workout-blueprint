@@ -1,33 +1,79 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
-export default function WaterTracker() {
+function GlassItem({ filled, index, onPress }) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  function handlePress() {
+    Animated.sequence([
+      Animated.timing(scaleAnim, { toValue: 1.2, duration: 90, useNativeDriver: true }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 5, tension: 100, useNativeDriver: true }),
+    ]).start();
+    onPress();
+  }
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        style={[styles.glass, filled && styles.glassFilled]}
+        onPress={handlePress}
+        activeOpacity={0.7}
+      >
+        <Ionicons
+          name={filled ? 'water' : 'water-outline'}
+          size={22}
+          color={filled ? THEME.cyan : THEME.textMuted}
+        />
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
+export default function WaterTracker({ visible: controlledVisible, onClose, hideFab = false }) {
   const { waterGlasses, waterTarget, updateWater } = useApp();
-  const [visible, setVisible] = useState(false);
+  const [internalVisible, setInternalVisible] = useState(false);
+
+  const isControlled = controlledVisible !== undefined;
+  const visible = isControlled ? controlledVisible : internalVisible;
+
+  const handleClose = () => {
+    if (isControlled) {
+      onClose?.();
+    } else {
+      setInternalVisible(false);
+    }
+  };
 
   const pct = Math.min((waterGlasses / waterTarget) * 100, 100);
+  const animWidth = useRef(new Animated.Value(pct)).current;
+
+  useEffect(() => {
+    Animated.timing(animWidth, { toValue: pct, duration: 350, useNativeDriver: false }).start();
+  }, [pct]);
 
   return (
     <>
-      <TouchableOpacity style={styles.fab} onPress={() => setVisible(true)}>
-        <Ionicons name="water-outline" size={22} color={THEME.background} />
-        {waterGlasses > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{waterGlasses}</Text>
-          </View>
-        )}
-      </TouchableOpacity>
+      {!hideFab && (
+        <TouchableOpacity style={styles.fab} onPress={() => setInternalVisible(true)}>
+          <Ionicons name="water-outline" size={22} color={THEME.background} />
+          {waterGlasses > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{waterGlasses}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      )}
 
-      <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
             <View style={styles.header}>
               <Text style={styles.title}>💧 Water Intake</Text>
-              <TouchableOpacity onPress={() => setVisible(false)}>
+              <TouchableOpacity onPress={handleClose}>
                 <Ionicons name="close" size={24} color={THEME.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -41,7 +87,15 @@ export default function WaterTracker() {
                 </Text>
               </View>
               <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: pct >= 100 ? THEME.neon : THEME.cyan }]} />
+                <Animated.View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
+                      backgroundColor: pct >= 100 ? THEME.neon : THEME.cyan,
+                    },
+                  ]}
+                />
               </View>
               {pct >= 100 && (
                 <Text style={styles.goalReached}>🎉 Goal reached! Great hydration today!</Text>
@@ -53,17 +107,15 @@ export default function WaterTracker() {
               {Array.from({ length: waterTarget }, (_, i) => {
                 const filled = i < waterGlasses;
                 return (
-                  <TouchableOpacity
+                  <GlassItem
                     key={i}
-                    style={[styles.glass, filled && styles.glassFilled]}
-                    onPress={() => { Haptics.selectionAsync(); updateWater(filled ? i : i + 1); }}
-                  >
-                    <Ionicons
-                      name={filled ? 'water' : 'water-outline'}
-                      size={22}
-                      color={filled ? THEME.cyan : THEME.textMuted}
-                    />
-                  </TouchableOpacity>
+                    index={i}
+                    filled={filled}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      updateWater(filled ? i : i + 1);
+                    }}
+                  />
                 );
               })}
             </View>
@@ -74,7 +126,10 @@ export default function WaterTracker() {
                 <TouchableOpacity
                   key={n}
                   style={[styles.quickAddBtn, waterGlasses + n > waterTarget && styles.quickAddBtnDisabled]}
-                  onPress={() => updateWater(Math.min(waterTarget, waterGlasses + n))}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    updateWater(Math.min(waterTarget, waterGlasses + n));
+                  }}
                   disabled={waterGlasses + n > waterTarget}
                 >
                   <Text style={styles.quickAddText}>+{n}</Text>
@@ -85,7 +140,10 @@ export default function WaterTracker() {
             {/* Remove row */}
             <TouchableOpacity
               style={styles.removeBtn}
-              onPress={() => updateWater(Math.max(0, waterGlasses - 1))}
+              onPress={() => {
+                Haptics.selectionAsync();
+                updateWater(Math.max(0, waterGlasses - 1));
+              }}
               disabled={waterGlasses === 0}
             >
               <Ionicons name="remove-circle-outline" size={16} color={THEME.textSecondary} />
@@ -117,7 +175,7 @@ const styles = StyleSheet.create({
   progressHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
   progressLabel: { color: THEME.text, fontSize: FONTS.md, fontWeight: '600' },
   litreLabel: { color: THEME.cyan, fontSize: FONTS.xs, fontWeight: '600' },
-  progressTrack: { height: 8, backgroundColor: THEME.card, borderRadius: 4 },
+  progressTrack: { height: 8, backgroundColor: THEME.card, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
   goalReached: { color: THEME.neon, fontSize: FONTS.xs, marginTop: 6, fontWeight: '600' },
   glassGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.md },

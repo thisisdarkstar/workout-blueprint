@@ -240,7 +240,7 @@ export default function SettingsScreen({ navigation }) {
           <InfoRow label="App" value="Workout Tracker" />
           <InfoRow label="Program" value="16-Week Boxing + Strength" />
           <InfoRow label="Storage" value="Local SQLite (no account needed)" />
-          <InfoRow label="Version" value="1.0.0" />
+          <InfoRow label="Version" value="1.2.0" />
         </View>
 
         {/* Danger Zone */}

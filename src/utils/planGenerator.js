@@ -457,6 +457,57 @@ export function generateDietPlan(profile) {
 }
 
 /**
+ * Parse a reps string into its numeric part and optional qualifier suffix.
+ * e.g. '10/leg' -> { numeric: '10', suffix: '/leg' }
+ *      '8-12'   -> { numeric: '8-12', suffix: '' }
+ *      '15'     -> { numeric: '15', suffix: '' }
+ */
+function parseReps(reps) {
+  const s = String(reps);
+  // Detect known qualifier suffixes
+  const suffixMatch = s.match(/^([\d\-]+)(\/leg|\/side|\/arm)?$/);
+  if (suffixMatch) {
+    return { numeric: suffixMatch[1], suffix: suffixMatch[2] || '' };
+  }
+  // Fallback: return as-is with no suffix
+  return { numeric: s, suffix: '' };
+}
+
+/**
+ * Adjust a reps value for a given goal, preserving '/leg', '/side', '/arm' suffixes.
+ * - loss:   raise to a 'X-15' range if base reps < 15; otherwise leave as-is
+ * - muscle: cap to '10-12' if base reps > 12; otherwise leave as-is
+ * - gain:   cap to '8-10' if base reps > 10; otherwise leave as-is
+ * Never creates inverted ranges like '30-15' or '15-15'.
+ */
+function adjustRepsForGoal(reps, goal) {
+  const { numeric, suffix } = parseReps(reps);
+
+  // If already a range (contains '-'), leave as-is
+  if (numeric.includes('-')) {
+    return reps;
+  }
+
+  const baseReps = parseInt(numeric, 10);
+  if (isNaN(baseReps)) return reps; // Guard against unparseable values
+
+  let newNumeric = numeric;
+
+  if (goal === 'loss') {
+    // Only create an ascending range when base is below 15
+    newNumeric = baseReps < 15 ? `${baseReps}-15` : String(baseReps);
+  } else if (goal === 'muscle') {
+    // Cap high-rep exercises to hypertrophy range 8-12
+    newNumeric = baseReps > 12 ? '10-12' : String(baseReps);
+  } else if (goal === 'gain') {
+    // Cap high-rep exercises to strength range 8-10
+    newNumeric = baseReps > 10 ? '8-10' : String(baseReps);
+  }
+
+  return newNumeric + suffix;
+}
+
+/**
  * Generate customized workout plans adapting sets/reps to the goal
  */
 export function generateWorkouts(goal, age, weight) {
@@ -472,23 +523,8 @@ export function generateWorkouts(goal, age, weight) {
 
       routine.exercises = routine.exercises.map(ex => {
         const item = { ...ex };
-        if (item.sets) {
-          if (goal === 'loss') {
-            // Higher volume/reps for calorie burn & conditioning
-            item.reps = typeof item.reps === 'string' && item.reps.includes('-')
-              ? item.reps
-              : `${parseInt(item.reps) || 12}-15`;
-          } else if (goal === 'muscle') {
-            // Strict hypertrophy 8-12 reps
-            if (typeof item.reps === 'number') {
-              item.reps = item.reps > 12 ? '10-12' : item.reps;
-            }
-          } else if (goal === 'gain') {
-            // Strength & mass focus, solid 8-10 reps
-            if (typeof item.reps === 'number' && item.reps > 10) {
-              item.reps = '8-10';
-            }
-          }
+        if (item.sets && item.reps != null) {
+          item.reps = adjustRepsForGoal(item.reps, goal);
         }
         return item;
       });

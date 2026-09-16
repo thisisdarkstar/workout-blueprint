@@ -1,15 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  Animated, PanResponder, Dimensions,
+  Animated, PanResponder, useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { THEME, FONTS, SPACING, SHADOWS, RADII } from '../constants/theme';
 import { setSoundsEnabled, playTick, playPhase, playFinish } from '../utils/sounds';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const PRESETS = [
   { label: '30s', seconds: 30 },
@@ -86,6 +84,10 @@ export default function WorkoutTimer({
   onOpen,
   hideFab = false,
 }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const dimRef = useRef({ width: windowWidth, height: windowHeight });
+  dimRef.current = { width: windowWidth, height: windowHeight };
+
   const [internalVisible, setInternalVisible] = useState(false);
   const isControlled = controlledVisible !== undefined;
   const visible = isControlled ? controlledVisible : internalVisible;
@@ -132,8 +134,8 @@ export default function WorkoutTimer({
       ),
       onPanResponderRelease: () => {
         cardPan.flattenOffset();
-        const maxMoveX = SCREEN_WIDTH * 0.35;
-        const maxMoveY = SCREEN_HEIGHT * 0.35;
+        const maxMoveX = dimRef.current.width * 0.35;
+        const maxMoveY = dimRef.current.height * 0.35;
         const clampedX = Math.max(-maxMoveX, Math.min(maxMoveX, cardOffset.current.x));
         const clampedY = Math.max(-maxMoveY, Math.min(maxMoveY, cardOffset.current.y));
 
@@ -183,8 +185,8 @@ export default function WorkoutTimer({
       ),
       onPanResponderRelease: () => {
         floatingPan.flattenOffset();
-        const maxMoveX = SCREEN_WIDTH - 120;
-        const maxMoveY = SCREEN_HEIGHT * 0.75;
+        const maxMoveX = Math.max(0, dimRef.current.width - 120);
+        const maxMoveY = dimRef.current.height * 0.75;
         const clampedX = Math.max(-10, Math.min(maxMoveX, floatingOffset.current.x));
         const clampedY = Math.max(-maxMoveY, Math.min(60, floatingOffset.current.y));
 
@@ -208,8 +210,13 @@ export default function WorkoutTimer({
   // Handle incoming timer request from ExerciseItem
   useEffect(() => {
     if (timerRequest != null) {
-      const parsed = parseDuration(timerRequest);
+      const raw = typeof timerRequest === 'object' ? timerRequest.duration : timerRequest;
+      const shouldAutoStart = typeof timerRequest === 'object' ? !!timerRequest.autoStart : false;
+      const parsed = parseDuration(raw);
       applyMode(parsed);
+      if (shouldAutoStart) {
+        setRunning(true);
+      }
       if (isControlled) {
         onOpen ? onOpen() : setInternalVisible(true);
       } else {

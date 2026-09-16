@@ -68,6 +68,18 @@ async function initSchema(db) {
       timestamp TEXT,
       note TEXT DEFAULT ''
     );
+
+    CREATE TABLE IF NOT EXISTS exercise_set_logs (
+      id TEXT PRIMARY KEY,
+      week INTEGER,
+      day INTEGER,
+      exercise_index INTEGER,
+      set_index INTEGER,
+      weight REAL,
+      reps INTEGER,
+      completed INTEGER DEFAULT 0,
+      timestamp TEXT
+    );
   `);
 }
 
@@ -343,6 +355,71 @@ export async function saveUserProfile(profile) {
   await setSetting('user_profile', JSON.stringify(profile));
 }
 
+// ── Exercise Set Logs (Progressive Overload) ──────────────────────────────────
+
+export async function logExerciseSet(week, day, exerciseIndex, setIndex, weight, reps, completed = 1) {
+  const db = await getDb();
+  const id = `${week}-${day}-${exerciseIndex}-${setIndex}`;
+  const timestamp = new Date().toISOString();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO exercise_set_logs (id, week, day, exercise_index, set_index, weight, reps, completed, timestamp)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, week, day, exerciseIndex, setIndex, parseFloat(weight) || 0, parseInt(reps) || 0, completed ? 1 : 0, timestamp]
+  );
+  return { id, week, day, exerciseIndex, setIndex, weight, reps, completed, timestamp };
+}
+
+export async function getExerciseSetLogs(week, day, exerciseIndex) {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    'SELECT * FROM exercise_set_logs WHERE week = ? AND day = ? AND exercise_index = ? ORDER BY set_index ASC',
+    [week, day, exerciseIndex]
+  );
+  return rows;
+}
+
+export async function getAllDaySetLogs(week, day) {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    'SELECT * FROM exercise_set_logs WHERE week = ? AND day = ? ORDER BY exercise_index ASC, set_index ASC',
+    [week, day]
+  );
+  return rows;
+}
+
+export async function getPreviousSessionSets(week, day, exerciseIndex) {
+  const db = await getDb();
+  const row = await db.getFirstAsync(
+    `SELECT week, day FROM exercise_set_logs
+     WHERE exercise_index = ? AND (week < ? OR (week = ? AND day < ?))
+     ORDER BY week DESC, day DESC LIMIT 1`,
+    [exerciseIndex, week, week, day]
+  );
+  if (!row) return [];
+  return await db.getAllAsync(
+    'SELECT * FROM exercise_set_logs WHERE week = ? AND day = ? AND exercise_index = ? ORDER BY set_index ASC',
+    [row.week, row.day, exerciseIndex]
+  );
+}
+
+export async function deleteExerciseSetLog(week, day, exerciseIndex, setIndex) {
+  const db = await getDb();
+  const id = `${week}-${day}-${exerciseIndex}-${setIndex}`;
+  await db.runAsync('DELETE FROM exercise_set_logs WHERE id = ?', [id]);
+}
+
+export async function getWeeklyVolumeStats(week) {
+  const db = await getDb();
+  const row = await db.getFirstAsync(
+    'SELECT COALESCE(SUM(weight * reps), 0) AS total_volume, COUNT(*) AS total_sets FROM exercise_set_logs WHERE week = ? AND completed = 1',
+    [week]
+  );
+  return {
+    totalVolume: row ? Math.round(row.total_volume) : 0,
+    totalSets: row ? row.total_sets : 0,
+  };
+}
+
 // ── Reset ──────────────────────────────────────────────────────────────────────
 
 export async function resetAllData() {
@@ -355,5 +432,108 @@ export async function resetAllData() {
     DELETE FROM daily_notes;
     DELETE FROM weekly_reviews;
     DELETE FROM body_weight_logs;
+    DELETE FROM exercise_set_logs;
   `);
 }
+
+// ── Backup & Restore ───────────────────────────────────────────────────────────
+
+export async function exportAllUserData() {
+  const db = await getDb();
+  const [settings, workouts, meals, water, notes, reviews, weights, setLogs] = await Promise.all([
+    db.getAllAsync('SELECT * FROM settings'),
+    db.getAllAsync('SELECT * FROM workout_completions'),
+    db.getAllAsync('SELECT * FROM meal_completions'),
+    db.getAllAsync('SELECT * FROM water_tracking'),
+    db.getAllAsync('SELECT * FROM daily_notes'),
+    db.getAllAsync('SELECT * FROM weekly_reviews'),
+    db.getAllAsync('SELECT * FROM body_weight_logs'),
+    db.getAllAsync('SELECT * FROM exercise_set_logs'),
+  ]);
+
+  return {
+    exportedAt: new Date().toISOString(),
+    version: '1.3.0',
+    data: {
+      settings,
+      workouts,
+      meals,
+      water,
+      notes,
+      reviews,
+      weights,
+      setLogs,
+    },
+  };
+}
+
+export async function importUserData(backupJson) {
+  if (!backupJson || !backupJson.data) throw new Error('Invalid backup data format');
+  const db = await getDb();
+  const d = backupJson.data;
+
+  await resetAllData();
+
+  if (Array.isArray(d.settings)) {
+    for (const r of d.settings) {
+      await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [r.key, r.value]);
+    }
+  }
+  if (Array.isArray(d.workouts)) {
+    for (const r of d.workouts) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [r.id, r.week, r.day, r.exercise_index, r.completed, r.sets_completed, r.log_note, r.timestamp]
+      );
+    }
+  }
+  if (Array.isArray(d.meals)) {
+    for (const r of d.meals) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO meal_completions (id, week, day, meal_id, item_index, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [r.id, r.week, r.day, r.meal_id, r.item_index, r.completed, r.timestamp]
+      );
+    }
+  }
+  if (Array.isArray(d.water)) {
+    for (const r of d.water) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO water_tracking (id, week, day, glasses) VALUES (?, ?, ?, ?)',
+        [r.id, r.week, r.day, r.glasses]
+      );
+    }
+  }
+  if (Array.isArray(d.notes)) {
+    for (const r of d.notes) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO daily_notes (id, week, day, note, timestamp) VALUES (?, ?, ?, ?, ?)',
+        [r.id, r.week, r.day, r.note, r.timestamp]
+      );
+    }
+  }
+  if (Array.isArray(d.reviews)) {
+    for (const r of d.reviews) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO weekly_reviews (week, rating, reflection, timestamp) VALUES (?, ?, ?, ?)',
+        [r.week, r.rating, r.reflection, r.timestamp]
+      );
+    }
+  }
+  if (Array.isArray(d.weights)) {
+    for (const r of d.weights) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO body_weight_logs (id, weight, timestamp, note) VALUES (?, ?, ?, ?)',
+        [r.id, r.weight, r.timestamp, r.note]
+      );
+    }
+  }
+  if (Array.isArray(d.setLogs)) {
+    for (const r of d.setLogs) {
+      await db.runAsync(
+        'INSERT OR REPLACE INTO exercise_set_logs (id, week, day, exercise_index, set_index, weight, reps, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [r.id, r.week, r.day, r.exercise_index, r.set_index, r.weight, r.reps, r.completed, r.timestamp]
+      );
+    }
+  }
+}
+

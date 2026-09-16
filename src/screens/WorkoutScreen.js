@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, Modal, Animated, RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,8 +28,11 @@ export default function WorkoutScreen() {
     currentWeek, currentDay, workoutCompletions,
     toggleExerciseCompletion, streak,
     getEffectiveWorkout, getEffectivePhases,
-    dailyNote, waterGlasses,
+    dailyNote, waterGlasses, isEffectiveRest,
   } = useApp();
+
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const [focusMode, setFocusMode] = useState(false);
   const [focusElapsed, setFocusElapsed] = useState(0);
@@ -47,7 +51,7 @@ export default function WorkoutScreen() {
     () => getEffectiveWorkout(currentWeek, currentDay),
     [currentWeek, currentDay, getEffectiveWorkout]
   );
-  const isRest = isRestDay(currentDay);
+  const isRest = workout.isRest ?? (isEffectiveRest ? isEffectiveRest(currentDay) : isRestDay(currentDay));
   const phase = getPhase(currentWeek);
   const phaseColor = getEffectivePhases()[phase]?.color || THEME.neon;
 
@@ -214,7 +218,7 @@ export default function WorkoutScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isTablet && styles.scrollTablet]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
@@ -383,6 +387,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   scroll: { flex: 1 },
   scrollContent: { padding: SPACING.md },
+  scrollTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
 
   focusBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

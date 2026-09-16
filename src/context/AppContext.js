@@ -11,6 +11,8 @@ import {
   getUserProfile, saveUserProfile,
   logWeight as dbLogWeight, getWeightHistory, deleteWeightLog as dbDeleteWeightLog,
   getWeeklyMealCompletions, getWeeklyWaterStats, resetAllData,
+  logExerciseSet, getExerciseSetLogs, getAllDaySetLogs, getPreviousSessionSets,
+  deleteExerciseSetLog, exportAllUserData, importUserData,
 } from '../database/db';
 import {
   getPhase, isRestDay, getDayType, getWorkoutForDay, getDietForDay,
@@ -41,8 +43,15 @@ export function AppProvider({ children }) {
   const [weeklyReview, setWeeklyReviewState] = useState(null);
   const [streak, setStreak] = useState(0);
   const [weekCompletionDays, setWeekCompletionDays] = useState(new Set());
-  const [weightLogs, setWeightLogs] = useState([]);
-  const [latestWeight, setLatestWeight] = useState(null);
+  const [daySetLogs, setDaySetLogs] = useState({});
+
+  // Helper to check if a day is a rest day according to the user's custom schedule
+  const isEffectiveRest = useCallback((dayIdx) => {
+    if (customPlan?.weeklySchedule && customPlan.weeklySchedule[dayIdx]) {
+      return !!customPlan.weeklySchedule[dayIdx].isRest;
+    }
+    return isRestDay(dayIdx);
+  }, [customPlan]);
 
   // Calculate today's week/day from start date
   function calcCurrentWeekDay(start) {
@@ -108,14 +117,16 @@ export function AppProvider({ children }) {
     setDailyNoteState(null);
     setWeeklyReviewState(null);
     setWeekCompletionDays(new Set());
+    setDaySetLogs({});
 
-    const [wc, mc, wg, dn, wr, weekStats] = await Promise.all([
+    const [wc, mc, wg, dn, wr, weekStats, daySets] = await Promise.all([
       getWorkoutCompletions(week, day),
       getMealCompletions(week, day),
       getWaterGlasses(week, day),
       getDailyNote(week, day),
       getWeeklyReview(week),
       getWeeklyWorkoutStats(week),
+      getAllDaySetLogs(week, day),
     ]);
     setWorkoutCompletions(wc);
     setMealCompletions(mc);
@@ -123,11 +134,18 @@ export function AppProvider({ children }) {
     setDailyNoteState(dn);
     setWeeklyReviewState(wr);
     setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
+
+    const setLogsMap = {};
+    (daySets || []).forEach(s => {
+      if (!setLogsMap[s.exercise_index]) setLogsMap[s.exercise_index] = [];
+      setLogsMap[s.exercise_index].push(s);
+    });
+    setDaySetLogs(setLogsMap);
   }
 
   async function calcStreak() {
     const data = await getStreakData();
-    const completedDates = new Set(data.filter(d => !isRestDay(d.day)).map(d => d.date));
+    const completedDates = new Set(data.filter(d => !isEffectiveRest(d.day)).map(d => d.date));
 
     let s = 0;
     const todayLocal = new Date();
@@ -138,7 +156,7 @@ export function AppProvider({ children }) {
       const dow = (cursor.getDay() + 6) % 7; // Mon=0 Sun=6
       const dateStr = cursor.toISOString().split('T')[0];
 
-      if (isRestDay(dow)) {
+      if (isEffectiveRest(dow)) {
         cursor.setDate(cursor.getDate() - 1);
         continue;
       }
@@ -343,22 +361,132 @@ export function AppProvider({ children }) {
     setLatestWeight(null);
   }, []);
 
+  const logSet = useCallback(async (exerciseIndex, setIndex, weight, reps, completed = 1) => {
+    // Optimistic update
+    setDaySetLogs(prev => {
+      const next = { ...prev };
+      const list = next[exerciseIndex] ? [...next[exerciseIndex]] : [];
+      const existingIdx = list.findIndex(s => s.set_index === setIndex);
+      const item = { exercise_index: exerciseIndex, set_index: setIndex, weight: parseFloat(weight) || 0, reps: parseInt(reps) || 0, completed: completed ? 1 : 0 };
+      if (existingIdx >= 0) {
+        list[existingIdx] = item;
+      } else {
+        list.push(item);
+      }
+      next[exerciseIndex] = list;
+      return next;
+    });
+
+    await logExerciseSet(currentWeek, currentDay, exerciseIndex, setIndex, weight, reps, completed);
+    const updatedDaySets = await getAllDaySetLogs(currentWeek, currentDay);
+    const setLogsMap = {};
+    (updatedDaySets || []).forEach(s => {
+      if (!setLogsMap[s.exercise_index]) setLogsMap[s.exercise_index] = [];
+      setLogsMap[s.exercise_index].push(s);
+    });
+    setDaySetLogs(setLogsMap);
+  }, [currentWeek, currentDay]);
+
+  const fetchPrevSets = useCallback(async (exerciseIndex) => {
+    return await getPreviousSessionSets(currentWeek, currentDay, exerciseIndex);
+  }, [currentWeek, currentDay]);
+
+  const swapExerciseInPlan = useCallback(async (exerciseIndex, newExercise) => {
+    if (!customPlan || !customPlan.workoutPlans) return;
+    const nextPlan = JSON.parse(JSON.stringify(customPlan));
+    const phase = getPhase(currentWeek);
+    const dayType = customPlan.weeklySchedule ? customPlan.weeklySchedule[currentDay]?.type : getDayType(currentDay);
+    if (nextPlan.workoutPlans[phase] && nextPlan.workoutPlans[phase][dayType]) {
+      nextPlan.workoutPlans[phase][dayType].exercises[exerciseIndex] = {
+        name: newExercise.name,
+        muscleGroup: newExercise.muscleGroup,
+        sets: newExercise.defaultSets || 3,
+        reps: newExercise.defaultReps || '10-12',
+      };
+      await saveCustomPlan(nextPlan);
+      setCustomPlan(nextPlan);
+    }
+  }, [customPlan, currentWeek, currentDay]);
+
+  const exportBackup = useCallback(async () => {
+    return await exportAllUserData();
+  }, []);
+
+  const restoreBackup = useCallback(async (backupJson) => {
+    await importUserData(backupJson);
+    const settings = await getAllSettings();
+    const complete = settings.onboarding_complete === '1';
+    setOnboardingComplete(complete);
+    if (complete) {
+      const start = settings.start_date;
+      setStartDate(start);
+      setWaterTarget(parseInt(settings.water_target || '12'));
+      setTotalWeeks(parseInt(settings.total_weeks || '16'));
+      setGoal(settings.goal || '');
+      const cp = await getCustomPlan();
+      setCustomPlan(cp);
+      const prof = await getUserProfile();
+      setUserProfile(prof);
+      await loadWeightData();
+      const { week, day } = calcCurrentWeekDay(start);
+      setCurrentWeek(week);
+      setCurrentDay(day);
+      await loadDayData(week, day);
+      await calcStreak();
+    }
+  }, [loadWeightData]);
+
   const getEffectiveWorkout = useCallback((week, day) => {
-    if (!customPlan?.workoutPlans) return getWorkoutForDay(week, day);
     const phase = getPhase(week);
-    const dayType = getDayType(day);
-    const plans = customPlan.workoutPlans;
-    const phasePlan = plans[phase] || WORKOUT_PLANS[phase];
-    if (!phasePlan) return { title: 'Rest', exercises: [] };
-    const template = phasePlan[dayType] || WORKOUT_PLANS[phase]?.[dayType];
-    if (!template) return { title: 'Rest', exercises: [] };
-    return { title: template.title, exercises: template.exercises };
+    if (customPlan?.weeklySchedule && customPlan?.workoutPlans) {
+      const daySlot = customPlan.weeklySchedule[day];
+      if (daySlot) {
+        const phasePlan = customPlan.workoutPlans[phase];
+        const template = phasePlan?.[daySlot.type] || phasePlan?.[getDayType(day)];
+        if (template) {
+          return {
+            title: template.title || daySlot.label,
+            exercises: template.exercises || [],
+            isRest: !!daySlot.isRest,
+            dayType: daySlot.type,
+            dayLabel: daySlot.label,
+            dayIcon: daySlot.icon,
+          };
+        }
+      }
+    }
+    if (customPlan?.workoutPlans) {
+      const dayType = getDayType(day);
+      const phasePlan = customPlan.workoutPlans[phase] || WORKOUT_PLANS[phase];
+      const template = phasePlan?.[dayType] || WORKOUT_PLANS[phase]?.[dayType];
+      if (template) {
+        return {
+          title: template.title,
+          exercises: template.exercises || [],
+          isRest: isRestDay(day),
+          dayType,
+        };
+      }
+    }
+    const fallback = getWorkoutForDay(week, day);
+    return {
+      title: fallback.title,
+      exercises: fallback.exercises || [],
+      isRest: isRestDay(day),
+      dayType: getDayType(day),
+    };
   }, [customPlan]);
 
   const getEffectiveDiet = useCallback((dayIndex) => {
-    if (!customPlan?.dietPlans) return getDietForDay(dayIndex);
-    const planKey = isRestDay(dayIndex) ? 'rest' : 'training';
-    return customPlan.dietPlans[planKey] || getDietForDay(dayIndex);
+    let isRest = isRestDay(dayIndex);
+    if (customPlan?.weeklySchedule && customPlan.weeklySchedule[dayIndex]) {
+      isRest = !!customPlan.weeklySchedule[dayIndex].isRest;
+    }
+    if (customPlan?.dietPlans) {
+      const planKey = isRest ? 'rest' : 'training';
+      return customPlan.dietPlans[planKey] || (isRest ? DIET_PLANS.rest : DIET_PLANS.training);
+    }
+    return isRest ? DIET_PLANS.rest : DIET_PLANS.training;
   }, [customPlan]);
 
   const getEffectivePhases = useCallback(() => {
@@ -383,11 +511,16 @@ export function AppProvider({ children }) {
     waterGlasses,
     dailyNote,
     weeklyReview,
+    daySetLogs,
+    isEffectiveRest,
     navigateToDay,
     goToToday,
     toggleExerciseCompletion,
     updateExerciseSets,
     updateExerciseNote,
+    logSet,
+    fetchPrevSets,
+    swapExerciseInPlan,
     toggleMeal,
     updateWater,
     saveNote,
@@ -407,6 +540,8 @@ export function AppProvider({ children }) {
     logWeight: addWeightLog,
     deleteWeightLog: removeWeightLog,
     loadWeightData,
+    exportBackup,
+    restoreBackup,
     getAllReviews,
     getWeeklyMealCompletions,
     getWeeklyWaterStats,

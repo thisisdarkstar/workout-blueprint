@@ -1,19 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Modal, FlatList,
+  TextInput, Modal, FlatList, Share, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 import { DAYS } from '../data/workoutData';
 import { getAllNotes } from '../database/db';
 import ConfirmModal from '../components/ConfirmModal';
 import {
   GOALS,
   ACTIVITY_LEVELS,
+  EXPERIENCE_LEVELS,
+  EQUIPMENT_OPTIONS,
+  DAYS_PER_WEEK_OPTIONS,
+  SPLIT_OPTIONS,
+  DIET_PREFERENCES,
   calculateTargets,
   calculateBMI,
 } from '../utils/planGenerator';
@@ -22,8 +27,11 @@ export default function SettingsScreen({ navigation }) {
   const {
     waterTarget, updateWaterTarget, goal, startDate,
     currentWeek, totalWeeks, customPlan, userProfile,
-    updateUserProfile, resetAllProgress,
+    updateUserProfile, resetAllProgress, exportBackup, restoreBackup,
   } = useApp();
+
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
 
   const [tempWaterTarget, setTempWaterTarget] = useState(String(waterTarget));
   const [notes, setNotes] = useState([]);
@@ -33,6 +41,13 @@ export default function SettingsScreen({ navigation }) {
   // Recalculated Plan Success Modal
   const [recalcModalVisible, setRecalcModalVisible] = useState(false);
   const [savedTargetsSummary, setSavedTargetsSummary] = useState(null);
+
+  // Backup & Restore Modals
+  const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [backupJsonText, setBackupJsonText] = useState('');
+  const [importModalVisible, setImportModalVisible] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [importError, setImportError] = useState('');
 
   // Themed Info / Feedback Modal
   const [infoModal, setInfoModal] = useState({
@@ -53,6 +68,11 @@ export default function SettingsScreen({ navigation }) {
   const [editHeight, setEditHeight] = useState(String(userProfile?.height || '175'));
   const [editWeight, setEditWeight] = useState(String(userProfile?.weight || '72'));
   const [editActivityLevel, setEditActivityLevel] = useState(userProfile?.activityLevel || 'moderate');
+  const [editEquipment, setEditEquipment] = useState(userProfile?.equipment || 'full_gym');
+  const [editDaysPerWeek, setEditDaysPerWeek] = useState(userProfile?.daysPerWeek || 4);
+  const [editSplit, setEditSplit] = useState(userProfile?.split || 'upper_lower');
+  const [editExperience, setEditExperience] = useState(userProfile?.experience || 'intermediate');
+  const [editDietPreference, setEditDietPreference] = useState(userProfile?.dietPreference || 'high_protein');
 
   useEffect(() => {
     setTempWaterTarget(String(waterTarget));
@@ -67,6 +87,11 @@ export default function SettingsScreen({ navigation }) {
       setEditHeight(String(userProfile.height || '175'));
       setEditWeight(String(userProfile.weight || '72'));
       setEditActivityLevel(userProfile.activityLevel || 'moderate');
+      setEditEquipment(userProfile.equipment || 'full_gym');
+      setEditDaysPerWeek(userProfile.daysPerWeek || 4);
+      setEditSplit(userProfile.split || 'upper_lower');
+      setEditExperience(userProfile.experience || 'intermediate');
+      setEditDietPreference(userProfile.dietPreference || 'high_protein');
     }
   }, [userProfile]);
 
@@ -81,7 +106,7 @@ export default function SettingsScreen({ navigation }) {
   }
 
   async function handleSaveWaterTarget() {
-    const val = parseInt(tempWaterTarget);
+    const val = parseInt(tempWaterTarget, 10);
     if (isNaN(val) || val < 4 || val > 24) {
       setInfoModal({
         visible: true,
@@ -114,39 +139,92 @@ export default function SettingsScreen({ navigation }) {
     goalTitle: activeEditGoalConfig.title,
     targetChangeKg: parseFloat(editTargetChange) || activeEditGoalConfig.defaultTargetKg,
     gender: editGender,
-    age: parseInt(editAge) || 25,
+    age: parseInt(editAge, 10) || 25,
     height: parseFloat(editHeight) || 175,
     weight: parseFloat(editWeight) || 70,
     activityLevel: editActivityLevel,
-  }), [editGoal, activeEditGoalConfig, editTargetChange, editGender, editAge, editHeight, editWeight, editActivityLevel]);
+    equipment: editEquipment,
+    daysPerWeek: editDaysPerWeek,
+    split: editSplit,
+    experience: editExperience,
+    dietPreference: editDietPreference,
+  }), [
+    editGoal,
+    activeEditGoalConfig,
+    editTargetChange,
+    editGender,
+    editAge,
+    editHeight,
+    editWeight,
+    editActivityLevel,
+    editEquipment,
+    editDaysPerWeek,
+    editSplit,
+    editExperience,
+    editDietPreference,
+  ]);
 
   const previewTargets = useMemo(() => calculateTargets(previewProfile), [previewProfile]);
   const previewBMI = useMemo(() => calculateBMI(previewProfile.weight, previewProfile.height), [previewProfile.weight, previewProfile.height]);
 
   async function handleSaveProfile() {
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
-    const newProfile = {
-      goal: editGoal,
-      goalTitle: activeEditGoalConfig.title,
-      targetChangeKg: parseFloat(editTargetChange) || activeEditGoalConfig.defaultTargetKg,
-      gender: editGender,
-      age: parseInt(editAge) || 25,
-      height: parseFloat(editHeight) || 175,
-      weight: parseFloat(editWeight) || 70,
-      activityLevel: editActivityLevel,
-    };
-
-    await updateUserProfile(newProfile);
+    await updateUserProfile(previewProfile);
     setSavedTargetsSummary({
       calories: previewTargets.trainingCalories,
       protein: previewTargets.proteinGrams,
+      carbs: previewTargets.carbGrams,
+      fats: previewTargets.fatGrams,
       water: previewTargets.waterLiters,
       bmi: previewBMI.bmi,
       bmiLabel: previewBMI.label,
       goalTitle: activeEditGoalConfig.title,
+      daysPerWeek: editDaysPerWeek,
+      split: editSplit,
     });
     setProfileModalVisible(false);
     setRecalcModalVisible(true);
+  }
+
+  async function handleExportBackup() {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    const json = await exportBackup();
+    setBackupJsonText(json);
+    setExportModalVisible(true);
+  }
+
+  async function handleShareBackup() {
+    try {
+      await Share.share({
+        message: backupJsonText,
+        title: 'WorkoutTracker_Backup.json',
+      });
+    } catch (e) {
+      console.warn('Share error:', e);
+    }
+  }
+
+  async function handleImportBackup() {
+    if (!importJsonText.trim()) {
+      setImportError('Please paste valid JSON backup data.');
+      return;
+    }
+    const success = await restoreBackup(importJsonText.trim());
+    if (success) {
+      setImportModalVisible(false);
+      setImportJsonText('');
+      setImportError('');
+      setInfoModal({
+        visible: true,
+        title: 'Backup Restored! 🎉',
+        subtitle: 'All workouts, logs, weights, and customized plans have been safely restored.',
+        icon: 'checkmark-done-circle',
+        color: THEME.neon,
+        type: 'success',
+      });
+    } else {
+      setImportError('Invalid backup file or corrupt data format.');
+    }
   }
 
   function handleReset() {
@@ -167,17 +245,20 @@ export default function SettingsScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={THEME.neon} />
         </TouchableOpacity>
-        <Text style={styles.screenTitle}>Settings</Text>
+        <Text style={styles.screenTitle}>Settings & Program</Text>
         <View style={{ width: 32 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Fitness Profile & Targets Card */}
         <View style={[styles.section, { borderColor: THEME.neon + '44' }]}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionTitleWrap}>
               <Ionicons name="fitness-outline" size={18} color={THEME.neon} />
-              <Text style={styles.sectionTitle}>Fitness Profile</Text>
+              <Text style={styles.sectionTitle}>Fitness Profile & Program</Text>
             </View>
             <TouchableOpacity
               style={styles.editProfileBtn}
@@ -187,7 +268,7 @@ export default function SettingsScreen({ navigation }) {
               }}
             >
               <Ionicons name="sparkles" size={14} color={THEME.background} />
-              <Text style={styles.editProfileBtnText}>Edit Profile</Text>
+              <Text style={styles.editProfileBtnText}>Regenerate Plan</Text>
             </TouchableOpacity>
           </View>
 
@@ -196,8 +277,24 @@ export default function SettingsScreen({ navigation }) {
             value={userProfile?.goalTitle || goal || 'Build Lean Muscle'}
           />
           <InfoRow
+            label="Equipment"
+            value={EQUIPMENT_OPTIONS.find(e => e.id === userProfile?.equipment)?.label || 'Full Gym Access'}
+          />
+          <InfoRow
+            label="Frequency & Split"
+            value={`${userProfile?.daysPerWeek || 4} Days/wk · ${SPLIT_OPTIONS.find(s => s.id === userProfile?.split)?.label || 'Upper / Lower'}`}
+          />
+          <InfoRow
+            label="Experience"
+            value={EXPERIENCE_LEVELS.find(e => e.id === userProfile?.experience)?.label || 'Intermediate'}
+          />
+          <InfoRow
+            label="Diet Style"
+            value={DIET_PREFERENCES.find(d => d.id === userProfile?.dietPreference)?.label || 'High Protein'}
+          />
+          <InfoRow
             label="Biometrics"
-            value={`${userProfile?.gender ? (userProfile.gender === 'male' ? 'Male ♂' : 'Female ♀') : 'Male'} · ${userProfile?.age || 25} yrs · ${userProfile?.height || 175} cm · ${userProfile?.weight || 72} kg`}
+            value={`${userProfile?.gender === 'female' ? 'Female ♀' : 'Male ♂'} · ${userProfile?.age || 25} yrs · ${userProfile?.height || 175} cm · ${userProfile?.weight || 72} kg`}
           />
           {customPlan?.targets ? (
             <>
@@ -206,8 +303,8 @@ export default function SettingsScreen({ navigation }) {
                 value={`${customPlan.targets.trainingCalories} kcal (Rest: ${customPlan.targets.restCalories} kcal)`}
               />
               <InfoRow
-                label="Protein Target"
-                value={`${customPlan.targets.proteinGrams}g / day`}
+                label="Target Macros"
+                value={`P: ${customPlan.targets.proteinGrams}g · C: ${customPlan.targets.carbGrams}g · F: ${customPlan.targets.fatGrams}g`}
               />
               <InfoRow
                 label="Recommended Water"
@@ -219,15 +316,15 @@ export default function SettingsScreen({ navigation }) {
 
         {/* Program Info */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Program Info</Text>
+          <Text style={styles.sectionTitle}>Timeline & Progress</Text>
           <InfoRow label="Start Date" value={startDate ? new Date(startDate).toLocaleDateString('en-IN') : 'Not set'} />
           <InfoRow label="Current Week" value={`Week ${currentWeek} of ${totalWeeks}`} />
-          <InfoRow label="Progress" value={`${programPct}%`} />
+          <InfoRow label="Progress Completed" value={`${programPct}%`} />
         </View>
 
         {/* Water Target */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Water Target</Text>
+          <Text style={styles.sectionTitle}>Hydration Target</Text>
           <View style={styles.waterRow}>
             <TextInput
               style={styles.waterInput}
@@ -236,44 +333,62 @@ export default function SettingsScreen({ navigation }) {
               keyboardType="numeric"
               maxLength={2}
             />
-            <Text style={styles.waterUnit}>glasses/day</Text>
+            <Text style={styles.waterUnit}>glasses/day (~{(parseInt(tempWaterTarget, 10) || 12) * 0.25}L)</Text>
             <TouchableOpacity style={styles.saveBtn} onPress={handleSaveWaterTarget}>
               <Text style={styles.saveBtnText}>Save</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.hint}>Recommended: 12-16 glasses (3-4L). Training days need more.</Text>
+          <Text style={styles.hint}>Recommended: 12-16 glasses (3-4L). Heavy lifting days require higher hydration.</Text>
         </View>
 
-        {/* Training Plan */}
+        {/* Training Plan Manual Editor */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Training Plan</Text>
+          <Text style={styles.sectionTitle}>Routine & Diet Customizer</Text>
           <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('PlanEditor')}>
             <Ionicons name="create-outline" size={18} color={THEME.cyan} />
-            <Text style={styles.actionBtnText}>Edit Plan (Exercises, Diet, Phases, Goals)</Text>
+            <Text style={styles.actionBtnText}>Fine-tune Individual Exercises & Meals</Text>
             <Ionicons name="chevron-forward" size={16} color={THEME.textSecondary} />
           </TouchableOpacity>
           {customPlan && (
-            <Text style={[styles.hint, { color: THEME.cyan, marginTop: 6 }]}>Custom plan is active</Text>
+            <Text style={[styles.hint, { color: THEME.cyan, marginTop: 6 }]}>Custom generated program is active</Text>
           )}
         </View>
 
         {/* Notes History */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Daily Notes</Text>
+          <Text style={styles.sectionTitle}>Daily Training Notes</Text>
           <TouchableOpacity style={styles.actionBtn} onPress={loadNotes}>
             <Ionicons name="document-text-outline" size={18} color={THEME.orange} />
-            <Text style={styles.actionBtnText}>View All Notes History</Text>
+            <Text style={styles.actionBtnText}>View All Workout Notes History</Text>
             <Ionicons name="chevron-forward" size={16} color={THEME.textSecondary} />
           </TouchableOpacity>
         </View>
 
+        {/* Data Backup & Restore */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Data Backup & Portability</Text>
+          <Text style={[styles.hint, { marginBottom: SPACING.sm }]}>
+            Export your entire database (workouts, weights, notes, custom plan) as a standalone JSON file.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+            <TouchableOpacity style={[styles.actionBtn, { flex: 1 }]} onPress={handleExportBackup}>
+              <Ionicons name="cloud-upload-outline" size={18} color={THEME.neon} />
+              <Text style={styles.actionBtnText}>Export Backup</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.actionBtn, { flex: 1 }]} onPress={() => { setImportError(''); setImportModalVisible(true); }}>
+              <Ionicons name="cloud-download-outline" size={18} color={THEME.cyan} />
+              <Text style={styles.actionBtnText}>Restore Backup</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* About */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About</Text>
-          <InfoRow label="App" value="Workout Tracker" />
-          <InfoRow label="Program" value="16-Week Boxing + Strength" />
-          <InfoRow label="Storage" value="Local SQLite (no account needed)" />
-          <InfoRow label="Version" value="1.2.0" />
+          <Text style={styles.sectionTitle}>About App</Text>
+          <InfoRow label="App Name" value="Workout Tracker" />
+          <InfoRow label="Engine" value="Dynamic Progressive Overload" />
+          <InfoRow label="Storage" value="Local SQLite (Offline-First)" />
+          <InfoRow label="Version" value="2.0.0" />
         </View>
 
         {/* Danger Zone */}
@@ -283,13 +398,13 @@ export default function SettingsScreen({ navigation }) {
             <Ionicons name="trash-outline" size={18} color={THEME.accent} />
             <Text style={styles.dangerBtnText}>Reset All Progress</Text>
           </TouchableOpacity>
-          <Text style={styles.hint}>This deletes all workout data and cannot be undone.</Text>
+          <Text style={styles.hint}>Permanently clears completions, weights, notes, and restores defaults.</Text>
         </View>
 
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* Edit Profile Modal */}
+      {/* ── Regenerate / Edit Profile Modal ────────────────────────────── */}
       <Modal
         visible={profileModalVisible}
         transparent
@@ -297,11 +412,11 @@ export default function SettingsScreen({ navigation }) {
         onRequestClose={() => setProfileModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { maxHeight: '90%' }]}>
+          <View style={[styles.modalSheet, { maxHeight: '92%' }]}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="sparkles" size={20} color={THEME.neon} />
-                <Text style={styles.modalTitle}>Edit Profile & Recalculate</Text>
+                <Text style={styles.modalTitle}>Regenerate Program & Profile</Text>
               </View>
               <TouchableOpacity onPress={() => setProfileModalVisible(false)}>
                 <Ionicons name="close" size={24} color={THEME.textSecondary} />
@@ -329,7 +444,84 @@ export default function SettingsScreen({ navigation }) {
                     >
                       <Ionicons name={g.icon} size={16} color={isSel ? g.color : THEME.textSecondary} />
                       <Text style={[styles.goalPillText, isSel && { color: g.color, fontWeight: 'bold' }]}>
-                        {g.title.split(' ')[0]} {g.title.split(' ')[1] || ''}
+                        {g.title.split(' ')[0]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Equipment Option */}
+              <Text style={styles.label}>Available Equipment</Text>
+              <View style={styles.optionsWrap}>
+                {EQUIPMENT_OPTIONS.map(eq => {
+                  const isSel = editEquipment === eq.id;
+                  return (
+                    <TouchableOpacity
+                      key={eq.id}
+                      style={[styles.smallOptionPill, isSel && { borderColor: activeEditGoalConfig.color, backgroundColor: activeEditGoalConfig.color + '18' }]}
+                      onPress={() => { triggerHaptic(); setEditEquipment(eq.id); }}
+                    >
+                      <Ionicons name={eq.icon} size={16} color={isSel ? activeEditGoalConfig.color : THEME.textSecondary} />
+                      <Text style={[styles.smallOptionText, isSel && { color: activeEditGoalConfig.color, fontWeight: 'bold' }]}>
+                        {eq.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Frequency (Days/Wk) */}
+              <Text style={styles.label}>Training Frequency</Text>
+              <View style={styles.optionsWrap}>
+                {DAYS_PER_WEEK_OPTIONS.map(d => {
+                  const isSel = editDaysPerWeek === d.days;
+                  return (
+                    <TouchableOpacity
+                      key={d.days}
+                      style={[styles.smallOptionPill, isSel && { borderColor: activeEditGoalConfig.color, backgroundColor: activeEditGoalConfig.color + '18' }]}
+                      onPress={() => { triggerHaptic(); setEditDaysPerWeek(d.days); }}
+                    >
+                      <Text style={[styles.smallOptionText, isSel && { color: activeEditGoalConfig.color, fontWeight: 'bold' }]}>
+                        {d.days} Days / Wk
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Split */}
+              <Text style={styles.label}>Workout Split</Text>
+              <View style={styles.optionsWrap}>
+                {SPLIT_OPTIONS.map(sp => {
+                  const isSel = editSplit === sp.id;
+                  return (
+                    <TouchableOpacity
+                      key={sp.id}
+                      style={[styles.smallOptionPill, isSel && { borderColor: activeEditGoalConfig.color, backgroundColor: activeEditGoalConfig.color + '18' }]}
+                      onPress={() => { triggerHaptic(); setEditSplit(sp.id); }}
+                    >
+                      <Text style={[styles.smallOptionText, isSel && { color: activeEditGoalConfig.color, fontWeight: 'bold' }]}>
+                        {sp.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Diet Preference */}
+              <Text style={styles.label}>Nutrition Lifestyle</Text>
+              <View style={styles.optionsWrap}>
+                {DIET_PREFERENCES.map(dp => {
+                  const isSel = editDietPreference === dp.id;
+                  return (
+                    <TouchableOpacity
+                      key={dp.id}
+                      style={[styles.smallOptionPill, isSel && { borderColor: activeEditGoalConfig.color, backgroundColor: activeEditGoalConfig.color + '18' }]}
+                      onPress={() => { triggerHaptic(); setEditDietPreference(dp.id); }}
+                    >
+                      <Text style={[styles.smallOptionText, isSel && { color: activeEditGoalConfig.color, fontWeight: 'bold' }]}>
+                        {dp.label}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -438,7 +630,9 @@ export default function SettingsScreen({ navigation }) {
 
               {/* Recalculated Targets Preview */}
               <View style={[styles.previewBox, { borderColor: activeEditGoalConfig.color + '66' }]}>
-                <Text style={[styles.previewHeading, { color: activeEditGoalConfig.color }]}>Recalculated Daily Targets</Text>
+                <Text style={[styles.previewHeading, { color: activeEditGoalConfig.color }]}>
+                  Projected Daily Targets
+                </Text>
                 <View style={styles.previewNumbers}>
                   <View style={styles.previewNumItem}>
                     <Text style={[styles.previewNumVal, { color: activeEditGoalConfig.color }]}>
@@ -454,13 +648,19 @@ export default function SettingsScreen({ navigation }) {
                   </View>
                   <View style={styles.previewNumItem}>
                     <Text style={[styles.previewNumVal, { color: THEME.cyan }]}>
-                      {previewTargets.waterLiters}L
+                      {previewTargets.carbGrams}g
                     </Text>
-                    <Text style={styles.previewNumLbl}>Hydration</Text>
+                    <Text style={styles.previewNumLbl}>Carbs</Text>
+                  </View>
+                  <View style={styles.previewNumItem}>
+                    <Text style={[styles.previewNumVal, { color: THEME.neon }]}>
+                      {previewTargets.fatGrams}g
+                    </Text>
+                    <Text style={styles.previewNumLbl}>Fats</Text>
                   </View>
                 </View>
                 <Text style={styles.previewSub}>
-                  BMI: {previewBMI.bmi} ({previewBMI.label}) · TDEE: {previewTargets.tdee} kcal
+                  BMI: {previewBMI.bmi} ({previewBMI.label}) · Hydration: {previewTargets.waterLiters}L
                 </Text>
               </View>
 
@@ -469,10 +669,105 @@ export default function SettingsScreen({ navigation }) {
                 onPress={handleSaveProfile}
               >
                 <Ionicons name="checkmark" size={20} color={THEME.background} />
-                <Text style={styles.saveProfileBtnText}>Save & Recalculate Plan</Text>
+                <Text style={styles.saveProfileBtnText}>Regenerate & Apply Plan</Text>
               </TouchableOpacity>
               <View style={{ height: 30 }} />
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Export Backup Modal ────────────────────────────────────────── */}
+      <Modal
+        visible={exportModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setExportModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { maxHeight: '85%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="cloud-upload" size={20} color={THEME.neon} />
+                <Text style={styles.modalTitle}>Database Backup Export</Text>
+              </View>
+              <TouchableOpacity onPress={() => setExportModalVisible(false)}>
+                <Ionicons name="close" size={24} color={THEME.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.hint}>
+              Copy or share this JSON string to back up your progress or move it to another device.
+            </Text>
+
+            <TextInput
+              style={[styles.input, styles.jsonBox]}
+              value={backupJsonText}
+              multiline
+              editable={false}
+              selectTextOnFocus
+            />
+
+            <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
+              <TouchableOpacity
+                style={[styles.actionBtn, { flex: 1, backgroundColor: THEME.neon, borderColor: THEME.neon }]}
+                onPress={handleShareBackup}
+              >
+                <Ionicons name="share-outline" size={18} color={THEME.background} />
+                <Text style={[styles.actionBtnText, { color: THEME.background, fontWeight: 'bold' }]}>
+                  Share / Save Backup
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Import Backup Modal ────────────────────────────────────────── */}
+      <Modal
+        visible={importModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setImportModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheet, { maxHeight: '85%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="cloud-download" size={20} color={THEME.cyan} />
+                <Text style={styles.modalTitle}>Restore Database Backup</Text>
+              </View>
+              <TouchableOpacity onPress={() => setImportModalVisible(false)}>
+                <Ionicons name="close" size={24} color={THEME.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.hint}>
+              Paste your previously exported JSON backup below. This will replace existing database records.
+            </Text>
+
+            <TextInput
+              style={[styles.input, styles.jsonBox, importError ? { borderColor: THEME.accent } : null]}
+              value={importJsonText}
+              onChangeText={t => { setImportJsonText(t); setImportError(''); }}
+              placeholder="Paste JSON backup data here..."
+              placeholderTextColor={THEME.textMuted}
+              multiline
+            />
+
+            {importError ? <Text style={styles.errorText}>{importError}</Text> : null}
+
+            <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
+              <TouchableOpacity
+                style={[styles.actionBtn, { flex: 1, backgroundColor: THEME.cyan, borderColor: THEME.cyan }]}
+                onPress={handleImportBackup}
+              >
+                <Ionicons name="checkmark-done" size={18} color={THEME.background} />
+                <Text style={[styles.actionBtnText, { color: THEME.background, fontWeight: 'bold' }]}>
+                  Restore Database
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -482,13 +777,13 @@ export default function SettingsScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Notes History</Text>
+              <Text style={styles.modalTitle}>Workout Notes History</Text>
               <TouchableOpacity onPress={() => setNotesVisible(false)}>
                 <Ionicons name="close" size={24} color={THEME.textSecondary} />
               </TouchableOpacity>
             </View>
             {notes.length === 0 ? (
-              <Text style={styles.emptyText}>No notes yet. Write your first note during a workout!</Text>
+              <Text style={styles.emptyText}>No workout notes logged yet.</Text>
             ) : (
               <FlatList
                 data={notes}
@@ -509,7 +804,7 @@ export default function SettingsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* Styled Reset Confirmation Dialog */}
+      {/* Reset Confirmation Dialog */}
       <ConfirmModal
         visible={resetModalVisible}
         onClose={() => setResetModalVisible(false)}
@@ -532,13 +827,13 @@ export default function SettingsScreen({ navigation }) {
         isDestructive
       />
 
-      {/* Styled Recalculated Plan Success Dialog */}
+      {/* Recalculated Plan Success Dialog */}
       <ConfirmModal
         visible={recalcModalVisible}
         onClose={() => setRecalcModalVisible(false)}
         onConfirm={() => setRecalcModalVisible(false)}
-        title="Plan Recalculated! 🚀"
-        subtitle="Your personalized targets, daily nutrition, and training program have been refreshed."
+        title="Program Regenerated! 🚀"
+        subtitle="Your personalized schedule, exercise routine, and macro targets have been successfully updated."
         icon="sparkles"
         iconColor={THEME.neon}
         isDestructive={false}
@@ -570,14 +865,14 @@ export default function SettingsScreen({ navigation }) {
             </View>
             <View style={styles.recalcSubRow}>
               <Text style={styles.recalcSubText}>
-                Goal: <Text style={{ color: THEME.text, fontWeight: 'bold' }}>{savedTargetsSummary.goalTitle}</Text> · BMI: <Text style={{ color: THEME.neon, fontWeight: 'bold' }}>{savedTargetsSummary.bmi}</Text> ({savedTargetsSummary.bmiLabel})
+                {savedTargetsSummary.daysPerWeek} Days/Wk ({savedTargetsSummary.split}) · BMI: <Text style={{ color: THEME.neon, fontWeight: 'bold' }}>{savedTargetsSummary.bmi}</Text> ({savedTargetsSummary.bmiLabel})
               </Text>
             </View>
           </View>
         )}
       </ConfirmModal>
 
-      {/* Styled Feedback / Alert Dialog */}
+      {/* Themed Feedback / Alert Dialog */}
       <ConfirmModal
         visible={infoModal.visible}
         onClose={() => setInfoModal(prev => ({ ...prev, visible: false }))}
@@ -609,8 +904,12 @@ function InfoRow({ label, value }) {
 
 const infoStyles = StyleSheet.create({
   row: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: THEME.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.border,
   },
   label: { color: THEME.textSecondary, fontSize: FONTS.sm },
   value: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '500', maxWidth: '60%', textAlign: 'right' },
@@ -618,83 +917,201 @@ const infoStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: THEME.border, backgroundColor: THEME.panel },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.border,
+    backgroundColor: THEME.panel,
+  },
   backBtn: { padding: 4, marginRight: 8 },
   screenTitle: { flex: 1, color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', textAlign: 'center' },
   content: { padding: SPACING.md },
-  section: { backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border },
-  sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm },
+  contentTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
+  section: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sectionTitle: { color: THEME.text, fontSize: FONTS.md, fontWeight: 'bold' },
   editProfileBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: THEME.neon, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.neon,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
   },
   editProfileBtnText: { color: THEME.background, fontSize: FONTS.xs, fontWeight: 'bold' },
   waterRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
   waterInput: {
-    width: 60, backgroundColor: THEME.panel, color: THEME.text,
-    borderRadius: 8, padding: 10, fontSize: FONTS.lg, fontWeight: 'bold',
-    textAlign: 'center', borderWidth: 1, borderColor: THEME.border,
+    width: 60,
+    backgroundColor: THEME.panel,
+    color: THEME.text,
+    borderRadius: RADII.sm,
+    padding: 10,
+    fontSize: FONTS.lg,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   waterUnit: { color: THEME.textSecondary, fontSize: FONTS.sm, flex: 1 },
-  saveBtn: { backgroundColor: THEME.neon, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  saveBtn: { backgroundColor: THEME.neon, paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADII.sm },
   saveBtnText: { color: THEME.background, fontWeight: 'bold' },
   hint: { color: THEME.textMuted, fontSize: FONTS.xs, lineHeight: 18 },
   actionBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: THEME.panel, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: THEME.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.panel,
+    padding: 12,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   actionBtnText: { flex: 1, color: THEME.text, fontSize: FONTS.sm },
   dangerSection: { borderColor: THEME.accent + '44' },
   dangerBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: THEME.accent + '18', padding: 14, borderRadius: 10,
-    borderWidth: 1, borderColor: THEME.accent + '44', marginBottom: SPACING.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: THEME.accent + '18',
+    padding: 14,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: THEME.accent + '44',
+    marginBottom: SPACING.sm,
   },
   dangerBtnText: { color: THEME.accent, fontWeight: '600', fontSize: FONTS.sm },
   modalOverlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: THEME.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.md, maxHeight: '80%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
+  modalSheet: {
+    backgroundColor: THEME.panel,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: SPACING.md,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
   modalTitle: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   emptyText: { color: THEME.textSecondary, textAlign: 'center', fontSize: FONTS.sm, paddingVertical: SPACING.lg },
-  noteCard: { backgroundColor: THEME.card, borderRadius: 10, padding: 12, marginBottom: SPACING.sm, borderWidth: 1, borderColor: THEME.border },
+  noteCard: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 12,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
   noteHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   noteWeekDay: { color: THEME.neon, fontSize: FONTS.xs, fontWeight: '600' },
   noteDate: { color: THEME.textMuted, fontSize: FONTS.xs },
   noteText: { color: THEME.text, fontSize: FONTS.sm, lineHeight: 20 },
 
   // Edit Modal Styles
-  label: { color: THEME.text, fontSize: FONTS.xs, fontWeight: 'bold', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
+  label: {
+    color: THEME.text,
+    fontSize: FONTS.xs,
+    fontWeight: 'bold',
+    marginBottom: 6,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   goalPillsRow: { flexDirection: 'row', gap: 6, marginBottom: SPACING.md },
   goalPill: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: THEME.card, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: THEME.border,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: THEME.card,
+    paddingVertical: 10,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   goalPillText: { color: THEME.textSecondary, fontSize: FONTS.xs },
+  optionsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: SPACING.md,
+  },
+  smallOptionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADII.sm,
+    backgroundColor: THEME.card,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  smallOptionText: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+  },
   targetRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.md },
   unitText: { color: THEME.textSecondary, fontSize: FONTS.md, fontWeight: '600' },
   genderRow: { flexDirection: 'row', gap: 8, marginBottom: SPACING.md },
   genderBtn: {
-    flex: 1, paddingVertical: 10, borderRadius: 8, backgroundColor: THEME.card,
-    alignItems: 'center', borderWidth: 1, borderColor: THEME.border,
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: RADII.sm,
+    backgroundColor: THEME.card,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   genderBtnText: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600' },
   bioGrid: { flexDirection: 'row', gap: 8, marginBottom: SPACING.md },
   bioCol: { flex: 1 },
   input: {
-    backgroundColor: THEME.card, color: THEME.text, borderRadius: 8,
-    padding: 10, fontSize: FONTS.md, borderWidth: 1, borderColor: THEME.border,
+    backgroundColor: THEME.card,
+    color: THEME.text,
+    borderRadius: RADII.sm,
+    padding: 10,
+    fontSize: FONTS.md,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   activityRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: THEME.card, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: THEME.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: THEME.card,
+    padding: 10,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   activityLabel: { color: THEME.text, fontSize: FONTS.sm },
   activityDesc: { color: THEME.textMuted, fontSize: FONTS.xs },
   previewBox: {
-    backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md,
-    borderWidth: 1.5, marginBottom: SPACING.md,
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    borderWidth: 1.5,
+    marginBottom: SPACING.md,
   },
   previewHeading: { fontSize: FONTS.xs, fontWeight: 'bold', textTransform: 'uppercase', marginBottom: SPACING.xs },
   previewNumbers: { flexDirection: 'row', justifyContent: 'space-around', marginVertical: SPACING.xs },
@@ -703,16 +1120,35 @@ const styles = StyleSheet.create({
   previewNumLbl: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 2 },
   previewSub: { color: THEME.textMuted, fontSize: FONTS.xs, textAlign: 'center', marginTop: SPACING.xs },
   saveProfileBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingVertical: 14, borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: RADII.md,
+    ...SHADOWS.md,
   },
   saveProfileBtnText: { color: THEME.background, fontSize: FONTS.md, fontWeight: 'bold' },
+
+  // JSON Box
+  jsonBox: {
+    height: 160,
+    textAlignVertical: 'top',
+    fontSize: FONTS.xs,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    marginTop: SPACING.sm,
+  },
+  errorText: {
+    color: THEME.accent,
+    fontSize: FONTS.xs,
+    marginTop: 6,
+  },
 
   // Recalculated Success Stats Card
   recalcStatsCard: {
     width: '100%',
     backgroundColor: THEME.card,
-    borderRadius: 12,
+    borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: THEME.neon + '44',
     padding: 12,
@@ -724,19 +1160,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
-  recalcStatItem: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  recalcStatVal: {
-    color: THEME.neon,
-    fontSize: FONTS.lg,
-    fontWeight: '800',
-  },
-  recalcStatLbl: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-  },
+  recalcStatItem: { alignItems: 'center', gap: 2 },
+  recalcStatVal: { color: THEME.neon, fontSize: FONTS.lg, fontWeight: '800' },
+  recalcStatLbl: { color: THEME.textSecondary, fontSize: FONTS.xs },
   recalcSubRow: {
     borderTopWidth: 1,
     borderTopColor: THEME.border,
@@ -744,9 +1170,5 @@ const styles = StyleSheet.create({
     marginTop: 6,
     alignItems: 'center',
   },
-  recalcSubText: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-    textAlign: 'center',
-  },
+  recalcSubText: { color: THEME.textSecondary, fontSize: FONTS.xs, textAlign: 'center' },
 });

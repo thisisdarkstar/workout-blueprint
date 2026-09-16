@@ -1,29 +1,35 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarChart } from 'react-native-chart-kit';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 import { getPhase, PHASES, DAYS, DAY_TYPES } from '../data/workoutData';
-import { getWeeklyWorkoutStats, getAllNotes } from '../database/db';
+import { getWeeklyWorkoutStats, getAllNotes, getWeeklyVolumeStats } from '../database/db';
 import WeightTracker from '../components/WeightTracker';
-
-const { width } = Dimensions.get('window');
 
 export default function StatsScreen() {
   const {
     currentWeek, totalWeeks, streak, startDate,
-    getEffectiveWorkout, getEffectivePhases, getEffectiveDiet,
+    getEffectiveWorkout, getEffectivePhases, isEffectiveRest,
     customPlan, userProfile, getAllReviews, getWeeklyMealCompletions,
     getWeeklyWaterStats,
   } = useApp();
+
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 768;
+  const chartWidth = Math.min(width - SPACING.md * 4, 680);
 
   const [weekStats, setWeekStats] = useState([]);
   const [notesCount, setNotesCount] = useState(0);
   const [pastReviews, setPastReviews] = useState([]);
   const [weeklyMealComps, setWeeklyMealComps] = useState([]);
   const [weeklyWater, setWeeklyWater] = useState([]);
+  const [volumeStats, setVolumeStats] = useState({ totalVolume: 0, totalSets: 0 });
 
   const effectivePhases = getEffectivePhases();
   const phase = getPhase(currentWeek);
@@ -33,18 +39,20 @@ export default function StatsScreen() {
 
   useEffect(() => {
     async function load() {
-      const [stats, notes, reviews, mealComps, waterLogs] = await Promise.all([
+      const [stats, notes, reviews, mealComps, waterLogs, volStats] = await Promise.all([
         getWeeklyWorkoutStats(currentWeek),
         getAllNotes(),
         getAllReviews ? getAllReviews() : Promise.resolve([]),
         getWeeklyMealCompletions ? getWeeklyMealCompletions(currentWeek) : Promise.resolve([]),
         getWeeklyWaterStats ? getWeeklyWaterStats(currentWeek) : Promise.resolve([]),
+        getWeeklyVolumeStats ? getWeeklyVolumeStats(currentWeek) : Promise.resolve({ totalVolume: 0, totalSets: 0 }),
       ]);
       setWeekStats(stats);
       setNotesCount(notes.length);
       setPastReviews(reviews);
       setWeeklyMealComps(mealComps);
       setWeeklyWater(waterLogs);
+      setVolumeStats(volStats);
     }
     load();
   }, [currentWeek, getAllReviews, getWeeklyMealCompletions, getWeeklyWaterStats]);
@@ -52,7 +60,9 @@ export default function StatsScreen() {
   // Build bar chart data for current week using getEffectiveWorkout
   const chartLabels = DAYS.map(d => d.slice(0, 2));
   const chartData = DAYS.map((_, dayIdx) => {
-    const dayExercises = getEffectiveWorkout(currentWeek, dayIdx).exercises.length;
+    const dayWorkout = getEffectiveWorkout(currentWeek, dayIdx);
+    const dayExercises = dayWorkout.exercises.length;
+    if (dayWorkout.isRest) return 0;
     const stat = weekStats.find(s => s.day === dayIdx);
     return stat ? Math.round((stat.done / Math.max(dayExercises, 1)) * 100) : 0;
   });
@@ -93,13 +103,16 @@ export default function StatsScreen() {
         <Text style={styles.screenTitle}>Progress & Analytics</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, isTablet && styles.contentTablet]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Weight & Body Progress Card */}
         <WeightTracker />
 
         {/* Overall Progress */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Overall Journey Progress</Text>
+          <Text style={styles.cardTitle}>Overall Program Journey</Text>
           <Text style={styles.bigPct}>{overallPct}%</Text>
           <Text style={styles.bigPctSub}>Week {currentWeek} of {totalWeeks}</Text>
           <View style={styles.progressTrack}>
@@ -115,12 +128,45 @@ export default function StatsScreen() {
           )}
         </View>
 
-        {/* Stats Grid */}
+        {/* Core Stats Grid */}
         <View style={styles.grid}>
           <StatCard value={streak} label="Day Streak" icon="flame" color={THEME.orange} />
-          <StatCard value={`W${currentWeek}`} label="Current Week" icon="calendar" color={THEME.cyan} />
+          <StatCard value={`W${currentWeek}`} label="Active Week" icon="calendar" color={THEME.cyan} />
           <StatCard value={`Ph.${phase}`} label={phaseInfo.name} icon="star" color={phaseInfo.color} />
-          <StatCard value={notesCount} label="Notes Written" icon="document-text" color={THEME.accent} />
+          <StatCard value={notesCount} label="Training Notes" icon="document-text" color={THEME.accent} />
+        </View>
+
+        {/* ── Progressive Overload Volume Load Card ─────────────────── */}
+        <View style={[styles.card, { borderColor: THEME.neon + '44' }]}>
+          <View style={styles.cardHeaderRow}>
+            <Ionicons name="barbell-outline" size={18} color={THEME.neon} />
+            <Text style={[styles.cardTitle, { color: THEME.text, marginBottom: 0 }]}>
+              Progressive Overload & Volume Load
+            </Text>
+          </View>
+
+          <View style={styles.volumeRow}>
+            <View style={styles.volumeBox}>
+              <Text style={[styles.volumeVal, { color: THEME.neon }]}>
+                {volumeStats.totalVolume.toLocaleString()}
+                <Text style={styles.volumeUnit}> kg</Text>
+              </Text>
+              <Text style={styles.volumeLabel}>Volume Lifted This Week</Text>
+              <Text style={styles.volumeSub}>Total weight × reps</Text>
+            </View>
+
+            <View style={styles.nutriDivider} />
+
+            <View style={styles.volumeBox}>
+              <Text style={[styles.volumeVal, { color: THEME.cyan }]}>
+                {volumeStats.totalSets}
+              </Text>
+              <Text style={styles.volumeLabel}>Sets Completed</Text>
+              <Text style={styles.volumeSub}>
+                {volumeStats.totalSets > 0 ? `~${Math.round(volumeStats.totalVolume / volumeStats.totalSets)} kg / set` : 'No logs yet'}
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Nutrition & Hydration Summary Card */}
@@ -159,7 +205,7 @@ export default function StatsScreen() {
           </View>
         </View>
 
-        {/* Current Phase */}
+        {/* Current Phase Card */}
         <View style={[styles.card, { borderTopColor: phaseInfo.color, borderTopWidth: 3 }]}>
           <View style={styles.phaseRow}>
             <View style={{ flex: 1, paddingRight: 8 }}>
@@ -176,11 +222,11 @@ export default function StatsScreen() {
         </View>
 
         {/* Weekly Bar Chart */}
-        <Text style={styles.sectionTitle}>This Week's Completion</Text>
+        <Text style={styles.sectionTitle}>This Week's Workout Completion</Text>
         <View style={styles.chartCard}>
           <BarChart
             data={{ labels: chartLabels, datasets: [{ data: chartData }] }}
-            width={width - SPACING.md * 2 - SPACING.md * 2}
+            width={chartWidth}
             height={180}
             chartConfig={chartConfig}
             style={styles.chart}
@@ -192,27 +238,40 @@ export default function StatsScreen() {
           />
         </View>
 
-        {/* Weekly Day Details */}
-        <Text style={styles.sectionTitle}>Weekly Schedule</Text>
+        {/* Weekly Schedule Details */}
+        <Text style={styles.sectionTitle}>Weekly Schedule & Activity</Text>
         {DAYS.map((day, i) => {
+          const workout = getEffectiveWorkout(currentWeek, i);
           const dayType = DAY_TYPES[i];
+          const isRest = workout.isRest || isEffectiveRest(i);
           const stat = weekStats.find(s => s.day === i);
-          const exercises = getEffectiveWorkout(currentWeek, i).exercises.length;
+          const exercises = workout.exercises.length;
           const done = stat?.done || 0;
           const pct = exercises > 0 ? Math.round((done / exercises) * 100) : 0;
+
           return (
-            <View key={i} style={styles.dayRow}>
-              <Text style={styles.dayIcon}>{dayType.icon}</Text>
+            <View key={i} style={[styles.dayRow, isRest && styles.dayRowRest]}>
+              <Text style={styles.dayIcon}>
+                {workout.dayIcon || dayType?.icon || (isRest ? '😴' : '🥊')}
+              </Text>
               <View style={styles.dayInfo}>
                 <Text style={styles.dayName}>{day}</Text>
-                <Text style={styles.dayType}>{dayType.label}</Text>
+                <Text style={styles.dayType} numberOfLines={1}>
+                  {workout.title || workout.dayLabel || (isRest ? 'Rest Day' : dayType?.label)}
+                </Text>
               </View>
-              <View style={styles.dayProgress}>
-                <View style={styles.dayTrack}>
-                  <View style={[styles.dayFill, { width: `${pct}%` }]} />
+              {isRest ? (
+                <View style={styles.restPill}>
+                  <Text style={styles.restPillText}>RECOVERY</Text>
                 </View>
-                <Text style={styles.dayPct}>{done}/{exercises}</Text>
-              </View>
+              ) : (
+                <View style={styles.dayProgress}>
+                  <View style={styles.dayTrack}>
+                    <View style={[styles.dayFill, { width: `${pct}%` }]} />
+                  </View>
+                  <Text style={styles.dayPct}>{done}/{exercises}</Text>
+                </View>
+              )}
             </View>
           );
         })}
@@ -238,9 +297,9 @@ export default function StatsScreen() {
         )}
 
         {/* All Phases List */}
-        <Text style={styles.sectionTitle}>Program Phases</Text>
+        <Text style={styles.sectionTitle}>16-Week Periodization Roadmap</Text>
         {Object.entries(effectivePhases).map(([num, p]) => {
-          const phNum = parseInt(num);
+          const phNum = parseInt(num, 10);
           const isCurrent = phase === phNum;
           const isDone = phase > phNum;
           return (
@@ -274,8 +333,14 @@ function StatCard({ value, label, icon, color }) {
 
 const statStyles = StyleSheet.create({
   card: {
-    width: '48%', backgroundColor: THEME.card, borderRadius: 10, padding: 12,
-    alignItems: 'center', borderTopWidth: 2, borderWidth: 1, borderColor: THEME.border,
+    width: '48%',
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 12,
+    alignItems: 'center',
+    borderTopWidth: 2,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   icon: { marginBottom: 4 },
   value: { fontSize: FONTS.xl, fontWeight: 'bold' },
@@ -284,10 +349,24 @@ const statStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
-  topBar: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: THEME.border, backgroundColor: THEME.panel },
+  topBar: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.border,
+    backgroundColor: THEME.panel,
+  },
   screenTitle: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold' },
   content: { padding: SPACING.md },
-  card: { backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.sm, borderWidth: 1, borderColor: THEME.border },
+  contentTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
+  card: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SPACING.sm },
   cardTitle: { color: THEME.textSecondary, fontSize: FONTS.sm, marginBottom: 4, fontWeight: '600' },
   bigPct: { color: THEME.neon, fontSize: 52, fontWeight: 'bold' },
@@ -304,6 +383,39 @@ const styles = StyleSheet.create({
   phaseWeeksIn: { color: THEME.textMuted, fontSize: FONTS.xs },
   sectionTitle: { color: THEME.text, fontSize: FONTS.md, fontWeight: 'bold', marginTop: SPACING.md, marginBottom: SPACING.sm },
 
+  // Volume Load Row
+  volumeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  volumeBox: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  volumeVal: {
+    fontSize: FONTS.xxl,
+    fontWeight: '800',
+  },
+  volumeUnit: {
+    fontSize: FONTS.sm,
+    fontWeight: 'normal',
+    color: THEME.textSecondary,
+  },
+  volumeLabel: {
+    color: THEME.text,
+    fontSize: FONTS.xs,
+    fontWeight: '600',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  volumeSub: {
+    color: THEME.textMuted,
+    fontSize: 10,
+    marginTop: 1,
+  },
+
   // Nutrition Stats
   nutriRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 },
   nutriBox: { alignItems: 'center', flex: 1 },
@@ -313,16 +425,43 @@ const styles = StyleSheet.create({
   nutriDivider: { width: 1, height: 36, backgroundColor: THEME.border },
 
   phaseCard: {
-    backgroundColor: THEME.card, borderRadius: 10, padding: 12,
-    marginBottom: SPACING.sm, borderLeftWidth: 3, borderWidth: 1, borderColor: THEME.border,
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 12,
+    marginBottom: SPACING.sm,
+    borderLeftWidth: 3,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   phaseCardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
   phaseCardName: { fontSize: FONTS.sm, fontWeight: 'bold' },
   phaseCardWeeks: { color: THEME.textSecondary, fontSize: FONTS.xs },
   phaseCardFocus: { color: THEME.textSecondary, fontSize: FONTS.xs },
-  chartCard: { backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.md, marginBottom: SPACING.sm, borderWidth: 1, borderColor: THEME.border, overflow: 'hidden' },
-  chart: { borderRadius: 8 },
-  dayRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: THEME.card, borderRadius: 10, padding: 10, marginBottom: SPACING.xs, borderWidth: 1, borderColor: THEME.border, gap: 10 },
+  chartCard: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  chart: { borderRadius: RADII.md },
+  dayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 10,
+    marginBottom: SPACING.xs,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 10,
+  },
+  dayRowRest: {
+    opacity: 0.65,
+  },
   dayIcon: { fontSize: 18, width: 24, textAlign: 'center' },
   dayInfo: { flex: 1 },
   dayName: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600' },
@@ -331,11 +470,29 @@ const styles = StyleSheet.create({
   dayTrack: { flex: 1, height: 4, backgroundColor: THEME.border, borderRadius: 2 },
   dayFill: { height: '100%', backgroundColor: THEME.neon, borderRadius: 2 },
   dayPct: { color: THEME.textSecondary, fontSize: FONTS.xs, width: 32, textAlign: 'right' },
+  restPill: {
+    backgroundColor: THEME.panel,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  restPillText: {
+    color: THEME.textMuted,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
 
   // Reviews
   reviewCard: {
-    backgroundColor: THEME.card, borderRadius: 10, padding: 12,
-    marginBottom: SPACING.xs, borderWidth: 1, borderColor: THEME.border,
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 12,
+    marginBottom: SPACING.xs,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   reviewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   reviewWeek: { color: THEME.text, fontSize: FONTS.sm, fontWeight: 'bold' },

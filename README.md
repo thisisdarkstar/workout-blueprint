@@ -1,11 +1,11 @@
-# Workout Tracker - Android App
+# Workout Blueprint - Android App
 
 [![Android](https://img.shields.io/badge/Platform-Android%20(SDK%2036)-green.svg)](https://developer.android.com)
 [![React Native](https://img.shields.io/badge/React%20Native-0.74.5-blue.svg)](https://reactnative.dev)
 [![Expo](https://img.shields.io/badge/Expo%20SDK-51-black.svg)](https://expo.dev)
 [![SQLite](https://img.shields.io/badge/Storage-Local%20SQLite%20(Indexed)-orange.svg)](https://docs.expo.dev/versions/latest/sdk/sqlite/)
 [![R8 Enabled](https://img.shields.io/badge/R8-Minified%20%26%20Obfuscated-purple.svg)](https://developer.android.com/build/shrink-code)
-[![Play Store Ready](https://img.shields.io/badge/Google%20Play-Ready%20(v1.2.1)-success.svg)](file:///g:/Projects/android%20projects/WorkoutTracker/PLAY_STORE_CHECKLIST.md)
+[![Play Store Ready](https://img.shields.io/badge/Google%20Play-Ready%20(v1.0.0)-success.svg)](file:///g:/Projects/android%20projects/WorkoutTracker/PLAY_STORE_CHECKLIST.md)
 
 A high-performance React Native Android application for precision intelligent training, 16-week periodization, workout logging, nutrition management, and body analytics. Designed with a sleek dark aesthetic, 100% offline-first local SQLite architecture, and strict Google Play Store release compliance.
 

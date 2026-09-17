@@ -1,5 +1,5 @@
 <resources>
-  <string name="app_name">Workout Tracker</string>
+  <string name="app_name">Workout Blueprint</string>
   <string name="expo_navigation_bar_visibility" translatable="false">visible</string>
   <string name="expo_navigation_bar_position" translatable="false">absolute</string>
   <string name="expo_navigation_bar_behavior" translatable="false">overlay-swipe</string>

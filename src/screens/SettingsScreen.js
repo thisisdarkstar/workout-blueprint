@@ -303,10 +303,10 @@ export default function SettingsScreen({ navigation }) {
         {/* About */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About App</Text>
-          <InfoRow label="App Name" value="Workout Tracker" />
+          <InfoRow label="App Name" value="Workout Blueprint" />
           <InfoRow label="Engine" value="Dynamic Progressive Overload" />
           <InfoRow label="Storage" value="Local SQLite (Offline-First)" />
-          <InfoRow label="Version" value="2.0.0" />
+          <InfoRow label="Version" value="1.0.0" />
         </View>
 
         {/* Danger Zone */}

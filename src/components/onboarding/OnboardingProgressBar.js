@@ -32,7 +32,7 @@ export default function OnboardingProgressBar({
           <View style={styles.logoWrap}>
             <Text style={styles.logo}>⚡</Text>
           </View>
-          <Text style={styles.title}>Workout Tracker</Text>
+          <Text style={styles.title}>Workout Blueprint</Text>
         </View>
         <View style={styles.backPlaceholder} />
       </View>

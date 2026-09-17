@@ -41,14 +41,46 @@ const MOTIVATIONAL_QUOTES = [
   },
   {
     quote: "Your body can stand almost anything. It's your mind you have to convince.",
+    author: "Mental Fortitude",
+  },
+  {
+    quote: "Action creates motivation, not the other way around. Step up and execute.",
+    author: "Power of Action",
+  },
+  {
+    quote: "The heavy days build character; the easy days build habits. Never quit.",
     author: "Resilience",
+  },
+  {
+    quote: "Success isn't given. It's earned in the gym, one rep at a time.",
+    author: "Earned Not Given",
+  },
+  {
+    quote: "When you feel like stopping, remember why you started.",
+    author: "Unstoppable Drive",
+  },
+  {
+    quote: "Suffer the sweat today, or suffer the stagnation tomorrow.",
+    author: "Relentless Focus",
+  },
+  {
+    quote: "Strength does not come from physical capacity. It comes from an indomitable will.",
+    author: "Pure Willpower",
+  },
+  {
+    quote: "Don't count the days, make the days count. Progress is a daily choice.",
+    author: "Daily Grind",
+  },
+  {
+    quote: "You are one workout away from a completely transformed mindset.",
+    author: "Transform Today",
   },
 ];
 
 export default function AnimatedSplashScreen({ onFinish }) {
   const [selectedQuote] = useState(() => {
-    const dayOfYear = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
-    return MOTIVATIONAL_QUOTES[dayOfYear % MOTIVATIONAL_QUOTES.length];
+    const randomIndex = Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length);
+    return MOTIVATIONAL_QUOTES[randomIndex];
   });
 
   // Animation drivers

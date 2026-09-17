@@ -31,6 +31,7 @@ export default function PlanEditorScreen({ navigation }) {
   const [phases, setPhases] = useState(() => deepCopy(customPlan?.phases || DEFAULT_PHASES));
   const [workoutPlans, setWorkoutPlans] = useState(() => deepCopy(customPlan?.workoutPlans || DEFAULT_WORKOUT_PLANS));
   const [dietPlans, setDietPlans] = useState(() => deepCopy(customPlan?.dietPlans || DEFAULT_DIET_PLANS));
+  const [weeklySchedule, setWeeklySchedule] = useState(() => deepCopy(customPlan?.weeklySchedule || null));
   const [goalText, setGoalText] = useState(goal || '');
 
   async function handleSave() {
@@ -40,6 +41,7 @@ export default function PlanEditorScreen({ navigation }) {
       phases,
       workoutPlans,
       dietPlans,
+      ...(weeklySchedule ? { weeklySchedule } : {}),
     });
     await updateGoal(goalText);
     navigation.goBack();
@@ -85,7 +87,12 @@ export default function PlanEditorScreen({ navigation }) {
       </View>
 
       {activeTab === 0 && (
-        <ExercisesTab workoutPlans={workoutPlans} setWorkoutPlans={setWorkoutPlans} />
+        <ExercisesTab
+          workoutPlans={workoutPlans}
+          setWorkoutPlans={setWorkoutPlans}
+          weeklySchedule={weeklySchedule}
+          setWeeklySchedule={setWeeklySchedule}
+        />
       )}
       {activeTab === 1 && (
         <DietTab dietPlans={dietPlans} setDietPlans={setDietPlans} />

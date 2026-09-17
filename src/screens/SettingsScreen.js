@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Share, useWindowDimensions,
+  TextInput, Share, Clipboard, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,8 +22,8 @@ import {
 import Constants from 'expo-constants';
 import appJson from '../../app.json';
 
-const APP_VERSION = Constants?.expoConfig?.version || appJson?.expo?.version || '1.1.0';
-const APP_BUILD = Constants?.expoConfig?.android?.versionCode || appJson?.expo?.android?.versionCode || 2;
+const APP_VERSION = appJson?.expo?.version || Constants?.expoConfig?.version || '1.1.0';
+const APP_BUILD = appJson?.expo?.android?.versionCode || Constants?.expoConfig?.android?.versionCode || 2;
 
 export default function SettingsScreen({ navigation }) {
   const {
@@ -118,14 +118,43 @@ export default function SettingsScreen({ navigation }) {
   }
 
   async function handleShareBackup() {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    const textToShare = typeof backupJsonText === 'string' ? backupJsonText : JSON.stringify(backupJsonText, null, 2);
+
+    // 1. Immediately copy to system clipboard as a guaranteed offline backup
     try {
-      await Share.share({
-        message: typeof backupJsonText === 'string' ? backupJsonText : JSON.stringify(backupJsonText, null, 2),
-        title: 'WorkoutTracker_Backup.json',
-      });
-    } catch (e) {
-      console.warn('Share error:', e);
+      Clipboard.setString(textToShare);
+    } catch (clipErr) {
+      console.warn('Clipboard set error:', clipErr);
     }
+
+    // 2. Dismiss modal so Android's system share dialog can obtain window focus
+    setExportModalVisible(false);
+
+    // 3. Launch system share sheet after modal window transition completes
+    setTimeout(async () => {
+      try {
+        await Share.share(
+          {
+            message: textToShare,
+            title: 'Workout Blueprint Database Backup',
+          },
+          {
+            dialogTitle: 'Export Workout Blueprint Backup',
+          }
+        );
+      } catch (e) {
+        console.warn('Share error:', e);
+        setInfoModal({
+          visible: true,
+          title: 'Backup Copied! 📋',
+          subtitle: 'Your full database backup has been copied to your clipboard. You can paste and save it anywhere.',
+          icon: 'copy-outline',
+          color: THEME.cyan,
+          type: 'info',
+        });
+      }
+    }, 280);
   }
 
   async function handleShareApp() {

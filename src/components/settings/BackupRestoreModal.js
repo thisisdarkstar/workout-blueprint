@@ -47,10 +47,11 @@ export function ExportBackupModal({
             <TouchableOpacity
               style={[styles.actionBtn, { flex: 1, backgroundColor: THEME.neon, borderColor: THEME.neon }]}
               onPress={onShare}
+              activeOpacity={0.8}
             >
-              <Ionicons name="share-outline" size={18} color={THEME.background} />
+              <Ionicons name="cloud-upload" size={18} color={THEME.background} />
               <Text style={[styles.actionBtnText, { color: THEME.background, fontWeight: 'bold' }]}>
-                Share / Save Backup
+                Export Backup
               </Text>
             </TouchableOpacity>
           </View>

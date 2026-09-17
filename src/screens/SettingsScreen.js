@@ -23,7 +23,7 @@ import Constants from 'expo-constants';
 import appJson from '../../app.json';
 
 const APP_VERSION = appJson?.expo?.version || Constants?.expoConfig?.version || '1.1.0';
-const APP_BUILD = appJson?.expo?.android?.versionCode || Constants?.expoConfig?.android?.versionCode || 2;
+const APP_BUILD = appJson?.expo?.android?.versionCode || Constants?.expoConfig?.android?.versionCode || 3;
 
 export default function SettingsScreen({ navigation }) {
   const {

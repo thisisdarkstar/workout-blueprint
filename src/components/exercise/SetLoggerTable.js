@@ -72,11 +72,12 @@ export default function SetLoggerTable({
               <TouchableOpacity
                 style={[styles.setCheckCircle, isSetDone && styles.setCheckCircleDone]}
                 onPress={() => onToggleSet(setIdx)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 activeOpacity={0.7}
               >
                 <Ionicons
                   name="checkmark"
-                  size={14}
+                  size={15}
                   color={isSetDone ? THEME.background : THEME.textMuted}
                 />
               </TouchableOpacity>
@@ -207,9 +208,9 @@ const styles = StyleSheet.create({
     borderColor: THEME.neon + '44',
   },
   setCheckCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: THEME.border,
     alignItems: 'center',

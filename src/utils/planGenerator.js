@@ -524,7 +524,7 @@ function assembleExercises(targetMuscleGroups, equipment, phaseNumber, goal, exp
 
   // Cool-down
   list.push({
-    name: "Cool-Down: Chest & Shoulder Stretch 45s + Hamstring Stretch 60s + Child's Pose 60s + Slow Nasal Breathing",
+    name: "Cool-Down: Chest & Shoulder Stretch 45s + Hamstring Stretch 60s + Child's Pose 60s + Slow Nasal Breathing 2 min",
     duration: '5 min',
   });
 

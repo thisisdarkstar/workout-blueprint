@@ -1,8 +1,8 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, Animated, Platform, KeyboardAvoidingView,
-  useWindowDimensions,
+  useWindowDimensions, BackHandler, ToastAndroid,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -175,6 +175,30 @@ export default function OnboardingScreen() {
     triggerHaptic();
     transitionStep(step - 1);
   }
+
+  const lastBackPressedRef = useRef(0);
+
+  useEffect(() => {
+    const onBackPress = () => {
+      if (step > 0) {
+        handleBack();
+        return true;
+      }
+      const now = Date.now();
+      if (lastBackPressedRef.current && (now - lastBackPressedRef.current) < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+      lastBackPressedRef.current = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      }
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [step]);
 
   async function handleLaunch() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

@@ -165,9 +165,10 @@ export default function RoutineCard({
                         Haptics.selectionAsync();
                         onTimer(item.duration);
                       }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="stopwatch-outline" size={12} color={THEME.cyan} />
+                      <Ionicons name="stopwatch-outline" size={17} color={THEME.cyan} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -367,12 +368,12 @@ const styles = StyleSheet.create({
   subItemRightWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   subItemTargetPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
     borderWidth: 1,
   },
   subItemTargetPillReps: {
@@ -384,17 +385,17 @@ const styles = StyleSheet.create({
     borderColor: THEME.cyan + '33',
   },
   subItemTargetPillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
   },
   subItemTimerBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     backgroundColor: THEME.panel,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: THEME.cyan + '44',
+    borderColor: THEME.cyan + '55',
   },
 });

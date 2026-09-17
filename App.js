@@ -1,6 +1,6 @@
-import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useRef, useCallback, useState } from 'react';
+import { ActivityIndicator, View, BackHandler, ToastAndroid, Platform } from 'react-native';
+import { NavigationContainer, useFocusEffect } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { useFonts } from 'expo-font';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { THEME } from './src/constants/theme';
 import ErrorBoundary from './src/components/common/ErrorBoundary';
+import AnimatedSplashScreen from './src/components/common/AnimatedSplashScreen';
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import WorkoutScreen from './src/screens/WorkoutScreen';
@@ -25,9 +26,31 @@ const Stack = createNativeStackNavigator();
 function MainTabs() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = 60 + insets.bottom;
+  const lastBackPressedRef = useRef(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        const now = Date.now();
+        if (lastBackPressedRef.current && (now - lastBackPressedRef.current) < 2000) {
+          BackHandler.exitApp();
+          return true;
+        }
+        lastBackPressedRef.current = now;
+        if (Platform.OS === 'android') {
+          ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+        }
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [])
+  );
 
   return (
     <Tab.Navigator
+      backBehavior="none"
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
           const icons = {
@@ -88,6 +111,7 @@ function RootNavigator() {
 
 export default function App() {
   const [fontsLoaded] = useFonts({ ...Ionicons.font });
+  const [splashVisible, setSplashVisible] = useState(true);
 
   if (!fontsLoaded) {
     return <View style={{ flex: 1, backgroundColor: THEME.background }} />;
@@ -97,10 +121,15 @@ export default function App() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <AppProvider>
-          <NavigationContainer>
-            <StatusBar style="light" backgroundColor={THEME.background} />
-            <RootNavigator />
-          </NavigationContainer>
+          <View style={{ flex: 1, backgroundColor: THEME.background }}>
+            <NavigationContainer>
+              <StatusBar style="light" backgroundColor={THEME.background} />
+              <RootNavigator />
+            </NavigationContainer>
+            {splashVisible && (
+              <AnimatedSplashScreen onFinish={() => setSplashVisible(false)} />
+            )}
+          </View>
         </AppProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

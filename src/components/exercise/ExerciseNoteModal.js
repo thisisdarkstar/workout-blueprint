@@ -1,5 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  Modal,
+  ScrollView,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../../constants/theme';
 
@@ -11,38 +22,68 @@ export default function ExerciseNoteModal({
   onChangeText,
   onSave,
 }) {
+  function handleCancel() {
+    Keyboard.dismiss();
+    onClose?.();
+  }
+
+  function handleSave() {
+    Keyboard.dismiss();
+    onSave?.();
+  }
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Exercise Note</Text>
-          <Text style={styles.modalSub} numberOfLines={1}>
-            {exerciseName}
-          </Text>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleCancel}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.modalOverlay}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Exercise Note</Text>
+            <Text style={styles.modalSub} numberOfLines={1}>
+              {exerciseName}
+            </Text>
 
-          <TextInput
-            style={styles.modalInput}
-            value={noteText}
-            onChangeText={onChangeText}
-            placeholder="e.g. Felt light, add 2.5kg next week, form was solid"
-            placeholderTextColor={THEME.textMuted}
-            multiline
-            numberOfLines={4}
-            autoFocus
-          />
+            <TextInput
+              style={styles.modalInput}
+              value={noteText}
+              onChangeText={onChangeText}
+              placeholder="e.g. Felt light, add 2.5kg next week, form was solid"
+              placeholderTextColor={THEME.textMuted}
+              multiline
+              numberOfLines={4}
+              autoFocus
+            />
 
-          <View style={styles.modalBtns}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
+            <View style={styles.modalBtns}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={handleCancel}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity style={styles.saveBtn} onPress={onSave}>
-              <Ionicons name="checkmark" size={16} color={THEME.background} />
-              <Text style={styles.saveBtnText}>Save</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={handleSave}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="checkmark" size={16} color={THEME.background} />
+                <Text style={styles.saveBtnText}>Save</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -51,9 +92,12 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: SPACING.lg,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalCard: {
     width: '100%',

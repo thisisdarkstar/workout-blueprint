@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 import { getPhase, isRestDay, DAYS } from '../data/workoutData';
@@ -225,6 +226,7 @@ export default function WorkoutScreen() {
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, isTablet && styles.scrollTablet]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
         <View style={[styles.statsRow, { marginBottom: SPACING.md }]}>

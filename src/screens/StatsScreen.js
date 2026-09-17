@@ -122,7 +122,7 @@ export default function StatsScreen() {
             <Text style={styles.startDateText}>
               Started: {(() => {
                 const [y, m, d] = startDate.split('-').map(Number);
-                return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+                return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
               })()}
             </Text>
           )}

@@ -106,15 +106,16 @@ export default function SettingsScreen({ navigation }) {
 
   async function handleExportBackup() {
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
-    const json = await exportBackup();
-    setBackupJsonText(json);
+    const data = await exportBackup();
+    const jsonStr = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    setBackupJsonText(jsonStr);
     setExportModalVisible(true);
   }
 
   async function handleShareBackup() {
     try {
       await Share.share({
-        message: backupJsonText,
+        message: typeof backupJsonText === 'string' ? backupJsonText : JSON.stringify(backupJsonText, null, 2),
         title: 'WorkoutTracker_Backup.json',
       });
     } catch (e) {
@@ -122,26 +123,58 @@ export default function SettingsScreen({ navigation }) {
     }
   }
 
+  async function handleShareApp() {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const shareMessage =
+        `🔥 Crush your fitness goals with Workout Blueprint!\n\n` +
+        `• Dynamic progressive overload routines\n` +
+        `• Custom splits tailored to your goals\n` +
+        `• Precision set & weight tracking\n` +
+        `• Integrated smart rest timers & hydration tracking\n` +
+        `• 100% offline & private — no ads, no paywalls\n\n` +
+        `Build discipline and transform your training today! 💪🏋️‍♂️\n` +
+        `Download now: https://play.google.com/store/apps/details?id=com.workout.blueprint`;
+
+      await Share.share({
+        message: shareMessage,
+        title: 'Workout Blueprint - Discipline & Strength',
+      });
+    } catch (e) {
+      console.warn('Share app error:', e);
+    }
+  }
+
   async function handleImportBackup() {
-    if (!importJsonText.trim()) {
+    const raw = importJsonText.trim();
+    if (!raw) {
       setImportError('Please paste valid JSON backup data.');
       return;
     }
-    const success = await restoreBackup(importJsonText.trim());
-    if (success) {
-      setImportModalVisible(false);
-      setImportJsonText('');
-      setImportError('');
-      setInfoModal({
-        visible: true,
-        title: 'Backup Restored! 🎉',
-        subtitle: 'All workouts, logs, weights, and customized plans have been safely restored.',
-        icon: 'checkmark-done-circle',
-        color: THEME.neon,
-        type: 'success',
-      });
-    } else {
-      setImportError('Invalid backup file or corrupt data format.');
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.data) {
+        setImportError('Invalid backup structure. Missing "data" section.');
+        return;
+      }
+      const success = await restoreBackup(parsed);
+      if (success) {
+        setImportModalVisible(false);
+        setImportJsonText('');
+        setImportError('');
+        setInfoModal({
+          visible: true,
+          title: 'Backup Restored! 🎉',
+          subtitle: 'All workouts, logs, weights, and customized plans have been safely restored.',
+          icon: 'checkmark-done-circle',
+          color: THEME.neon,
+          type: 'success',
+        });
+      } else {
+        setImportError('Failed to restore backup into database.');
+      }
+    } catch (err) {
+      setImportError('Invalid JSON format: ' + (err?.message || 'Unable to parse.'));
     }
   }
 
@@ -298,6 +331,19 @@ export default function SettingsScreen({ navigation }) {
               <Text style={styles.actionBtnText}>Restore Backup</Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Community & Share */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Share with Friends</Text>
+          <Text style={[styles.hint, { marginBottom: SPACING.sm }]}>
+            Inspire your training partners. Share Workout Blueprint and build discipline together.
+          </Text>
+          <TouchableOpacity style={styles.actionBtn} onPress={handleShareApp}>
+            <Ionicons name="share-social-outline" size={18} color={THEME.neon} />
+            <Text style={styles.actionBtnText}>Share Workout Blueprint</Text>
+            <Ionicons name="chevron-forward" size={16} color={THEME.textSecondary} />
+          </TouchableOpacity>
         </View>
 
         {/* About */}

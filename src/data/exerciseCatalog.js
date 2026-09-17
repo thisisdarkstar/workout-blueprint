@@ -689,12 +689,121 @@ export function getExercisesByFilter({ equipment = 'bodyweight', muscleGroup, di
 }
 
 /**
- * Get alternatives for a specific exercise ID.
+ * Find the closest matching exercise from EXERCISE_CATALOG
+ */
+export function findExerciseInCatalog(nameOrId) {
+  if (!nameOrId) return null;
+  const query = String(nameOrId).trim().toLowerCase();
+
+  // 1. Exact match on id or name
+  let found = EXERCISE_CATALOG.find(e => e.id.toLowerCase() === query || e.name.toLowerCase() === query);
+  if (found) return found;
+
+  // 2. Clean parenthetical details or routine prefixes
+  const cleaned = query
+    .replace(/^warm-?up\s*[-–—:]\s*/i, '')
+    .replace(/^cool-?down\s*[-–—:]\s*/i, '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s*[:–—-].*$/, '')
+    .trim();
+
+  if (cleaned) {
+    found = EXERCISE_CATALOG.find(e => e.id.toLowerCase() === cleaned || e.name.toLowerCase() === cleaned);
+    if (found) return found;
+  }
+
+  // 3. Substring / inclusion match
+  const target = cleaned || query;
+  found = EXERCISE_CATALOG.find(e => {
+    const catName = e.name.toLowerCase();
+    const catId = e.id.toLowerCase().replace(/_/g, ' ');
+    return catName.includes(target) || target.includes(catName) ||
+           catId.includes(target) || target.includes(catId);
+  });
+  if (found) return found;
+
+  // 4. Token match
+  const tokens = target.split(/[\s/]+/).filter(t => t.length > 2);
+  if (tokens.length > 0) {
+    found = EXERCISE_CATALOG.find(e => {
+      const catName = e.name.toLowerCase();
+      return tokens.every(t => catName.includes(t));
+    });
+    if (found) return found;
+
+    const primaryToken = tokens.find(t =>
+      ['squat', 'pushup', 'push-up', 'row', 'lunge', 'plank', 'deadlift', 'press', 'curl', 'dip', 'jump', 'burpee', 'boxing', 'thrust'].some(k => t.includes(k))
+    );
+    if (primaryToken) {
+      found = EXERCISE_CATALOG.find(e => e.name.toLowerCase().includes(primaryToken) || e.id.toLowerCase().includes(primaryToken));
+      if (found) return found;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Get alternatives for a specific exercise ID or name.
+ * Always returns an array of exercise objects from EXERCISE_CATALOG.
  */
 export function getExerciseAlternatives(exerciseId) {
-  const ex = EXERCISE_CATALOG.find(e => e.id === exerciseId || e.name === exerciseId);
-  if (!ex || !ex.alternatives) return [];
-  return ex.alternatives
-    .map(altId => EXERCISE_CATALOG.find(e => e.id === altId || e.name === altId))
-    .filter(Boolean);
+  if (!exerciseId) return [];
+  const ex = findExerciseInCatalog(exerciseId);
+
+  // 1. Direct curated alternatives defined on the exercise
+  if (ex && ex.alternatives && ex.alternatives.length > 0) {
+    const alts = ex.alternatives
+      .map(altId => EXERCISE_CATALOG.find(e => e.id === altId || e.name === altId))
+      .filter(Boolean);
+    if (alts.length > 0) return alts;
+  }
+
+  // 2. Same muscle group in catalog
+  if (ex && ex.muscleGroup) {
+    const groupAlts = EXERCISE_CATALOG.filter(e => e.muscleGroup === ex.muscleGroup && e.id !== ex.id);
+    if (groupAlts.length > 0) return groupAlts;
+  }
+
+  // 3. Keyword-based muscle group mapping
+  const lower = String(exerciseId).toLowerCase();
+  const keywordGroupMap = [
+    ['push', MUSCLE_GROUPS.CHEST],
+    ['chest', MUSCLE_GROUPS.CHEST],
+    ['bench', MUSCLE_GROUPS.CHEST],
+    ['row', MUSCLE_GROUPS.BACK],
+    ['pull', MUSCLE_GROUPS.BACK],
+    ['chin', MUSCLE_GROUPS.BACK],
+    ['hang', MUSCLE_GROUPS.BACK],
+    ['squat', MUSCLE_GROUPS.LEGS],
+    ['lunge', MUSCLE_GROUPS.LEGS],
+    ['leg', MUSCLE_GROUPS.LEGS],
+    ['glute', MUSCLE_GROUPS.LEGS],
+    ['calf', MUSCLE_GROUPS.LEGS],
+    ['press', MUSCLE_GROUPS.SHOULDERS],
+    ['shoulder', MUSCLE_GROUPS.SHOULDERS],
+    ['curl', MUSCLE_GROUPS.ARMS],
+    ['dip', MUSCLE_GROUPS.ARMS],
+    ['tricep', MUSCLE_GROUPS.ARMS],
+    ['plank', MUSCLE_GROUPS.CORE],
+    ['abs', MUSCLE_GROUPS.CORE],
+    ['core', MUSCLE_GROUPS.CORE],
+    ['hollow', MUSCLE_GROUPS.CORE],
+    ['jump', MUSCLE_GROUPS.CARDIO],
+    ['box', MUSCLE_GROUPS.BOXING],
+    ['punch', MUSCLE_GROUPS.BOXING],
+    ['cardio', MUSCLE_GROUPS.CARDIO],
+    ['stretch', MUSCLE_GROUPS.CARDIO],
+    ['cool', MUSCLE_GROUPS.CARDIO],
+    ['warm', MUSCLE_GROUPS.CARDIO],
+  ];
+
+  for (const [kw, group] of keywordGroupMap) {
+    if (lower.includes(kw)) {
+      return EXERCISE_CATALOG.filter(e => e.muscleGroup === group);
+    }
+  }
+
+  // 4. Default fallback: top compound exercises
+  return EXERCISE_CATALOG.filter(e => e.tier === 'compound').slice(0, 6);
 }

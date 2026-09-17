@@ -17,6 +17,7 @@ import {
 import {
   getPhase, isRestDay, getDayType, getWorkoutForDay, getDietForDay,
   WORKOUT_PLANS, DIET_PLANS, PHASES as DEFAULT_PHASES,
+  DAYS, DAY_TYPES,
 } from '../data/workoutData';
 import { generateFullPlan } from '../utils/planGenerator';
 
@@ -208,11 +209,18 @@ export function AppProvider({ children }) {
     }
   }, [currentWeek, currentDay, workoutCompletions]);
 
-  const updateExerciseSets = useCallback(async (exerciseIndex, sets) => {
+  const updateExerciseSets = useCallback(async (exerciseIndex, sets, autoCompleted = null) => {
     try {
-      await updateSets(currentWeek, currentDay, exerciseIndex, sets);
-      const updated = await getWorkoutCompletions(currentWeek, currentDay);
+      await updateSets(currentWeek, currentDay, exerciseIndex, sets, autoCompleted);
+      const [updated, weekStats] = await Promise.all([
+        getWorkoutCompletions(currentWeek, currentDay),
+        getWeeklyWorkoutStats(currentWeek),
+      ]);
       setWorkoutCompletions(updated);
+      setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
+      if (autoCompleted !== null) {
+        await calcStreak();
+      }
     } catch (err) {
       console.error('updateExerciseSets error:', err);
     }
@@ -422,17 +430,31 @@ export function AppProvider({ children }) {
   }, [currentWeek, currentDay]);
 
   const swapExerciseInPlan = useCallback(async (exerciseIndex, newExercise) => {
-    if (!customPlan || !customPlan.workoutPlans) return;
-    const nextPlan = JSON.parse(JSON.stringify(customPlan));
-    const phase = getPhase(currentWeek);
-    const dayType = customPlan.weeklySchedule ? customPlan.weeklySchedule[currentDay]?.type : getDayType(currentDay);
-    if (nextPlan.workoutPlans[phase] && nextPlan.workoutPlans[phase][dayType]) {
-      nextPlan.workoutPlans[phase][dayType].exercises[exerciseIndex] = {
-        name: newExercise.name,
-        muscleGroup: newExercise.muscleGroup,
-        sets: newExercise.defaultSets || 3,
-        reps: newExercise.defaultReps || '10-12',
+    let nextPlan = (customPlan && customPlan.workoutPlans) ? JSON.parse(JSON.stringify(customPlan)) : null;
+    if (!nextPlan) {
+      nextPlan = {
+        phases: JSON.parse(JSON.stringify(DEFAULT_PHASES)),
+        workoutPlans: JSON.parse(JSON.stringify(WORKOUT_PLANS)),
+        weeklySchedule: DAYS.map((d, i) => {
+          const dt = DAY_TYPES[i % DAY_TYPES.length];
+          return { day: d, ...dt, isRest: dt.type === 'fullRest' };
+        }),
       };
+    }
+    const phase = getPhase(currentWeek);
+    const dayType = nextPlan.weeklySchedule ? nextPlan.weeklySchedule[currentDay]?.type : getDayType(currentDay);
+    if (nextPlan.workoutPlans[phase] && nextPlan.workoutPlans[phase][dayType]) {
+      const exerciseEntry = {
+        name: newExercise.name,
+        muscleGroup: newExercise.muscleGroup || null,
+      };
+      if (newExercise.duration) {
+        exerciseEntry.duration = newExercise.duration;
+      } else {
+        exerciseEntry.sets = parseInt(newExercise.sets || newExercise.defaultSets) || 3;
+        exerciseEntry.reps = String(newExercise.reps || newExercise.defaultReps || '10-12');
+      }
+      nextPlan.workoutPlans[phase][dayType].exercises[exerciseIndex] = exerciseEntry;
       await saveCustomPlan(nextPlan);
       setCustomPlan(nextPlan);
     }
@@ -443,26 +465,39 @@ export function AppProvider({ children }) {
   }, []);
 
   const restoreBackup = useCallback(async (backupJson) => {
-    await importUserData(backupJson);
-    const settings = await getAllSettings();
-    const complete = settings.onboarding_complete === '1';
-    setOnboardingComplete(complete);
-    if (complete) {
-      const start = settings.start_date;
-      setStartDate(start);
-      setWaterTarget(parseInt(settings.water_target || '12'));
-      setTotalWeeks(parseInt(settings.total_weeks || '16'));
-      setGoal(settings.goal || '');
-      const cp = await getCustomPlan();
-      setCustomPlan(cp);
-      const prof = await getUserProfile();
-      setUserProfile(prof);
-      await loadWeightData();
-      const { week, day } = calcCurrentWeekDay(start);
-      setCurrentWeek(week);
-      setCurrentDay(day);
-      await loadDayData(week, day);
-      await calcStreak();
+    try {
+      let dataObj = backupJson;
+      if (typeof backupJson === 'string') {
+        dataObj = JSON.parse(backupJson);
+      }
+      if (!dataObj || typeof dataObj !== 'object' || !dataObj.data) {
+        throw new Error('Invalid backup structure');
+      }
+      await importUserData(dataObj);
+      const settings = await getAllSettings();
+      const complete = settings.onboarding_complete === '1';
+      setOnboardingComplete(complete);
+      if (complete) {
+        const start = settings.start_date;
+        setStartDate(start);
+        setWaterTarget(parseInt(settings.water_target || '12', 10));
+        setTotalWeeks(parseInt(settings.total_weeks || '16', 10));
+        setGoal(settings.goal || '');
+        const cp = await getCustomPlan();
+        setCustomPlan(cp);
+        const prof = await getUserProfile();
+        setUserProfile(prof);
+        await loadWeightData();
+        const { week, day } = calcCurrentWeekDay(start);
+        setCurrentWeek(week);
+        setCurrentDay(day);
+        await loadDayData(week, day);
+        await calcStreak();
+      }
+      return true;
+    } catch (err) {
+      console.error('restoreBackup error:', err);
+      return false;
     }
   }, [loadWeightData]);
 

@@ -138,14 +138,22 @@ export async function toggleExercise(week, day, exerciseIndex, currentCompleted)
   );
 }
 
-export async function updateSets(week, day, exerciseIndex, setsCompleted) {
+export async function updateSets(week, day, exerciseIndex, setsCompleted, completed = null) {
   const db = await getDb();
   const id = `${week}-${day}-${exerciseIndex}`;
-  await db.runAsync(
-    `INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp)
-     VALUES (?, ?, ?, ?, COALESCE((SELECT completed FROM workout_completions WHERE id = ?), 0), ?, COALESCE((SELECT log_note FROM workout_completions WHERE id = ?), ''), ?)`,
-    [id, week, day, exerciseIndex, id, setsCompleted, id, new Date().toISOString()]
-  );
+  if (completed !== null) {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE((SELECT log_note FROM workout_completions WHERE id = ?), ''), ?)`,
+      [id, week, day, exerciseIndex, completed ? 1 : 0, setsCompleted, id, new Date().toISOString()]
+    );
+  } else {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp)
+       VALUES (?, ?, ?, ?, COALESCE((SELECT completed FROM workout_completions WHERE id = ?), 0), ?, COALESCE((SELECT log_note FROM workout_completions WHERE id = ?), ''), ?)`,
+      [id, week, day, exerciseIndex, id, setsCompleted, id, new Date().toISOString()]
+    );
+  }
 }
 
 export async function updateLogNote(week, day, exerciseIndex, note) {
@@ -274,15 +282,23 @@ export async function getAllReviews() {
 
 // ── Body Weight Tracking ───────────────────────────────────────────────────────
 
+function parseNumericInput(val, fallback = 0) {
+  if (typeof val === 'number') return isNaN(val) ? fallback : val;
+  if (!val) return fallback;
+  const parsed = parseFloat(String(val).replace(',', '.'));
+  return isNaN(parsed) ? fallback : parsed;
+}
+
 export async function logWeight(weight, note = '') {
   const db = await getDb();
   const id = `${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
   const timestamp = new Date().toISOString();
+  const numWeight = parseNumericInput(weight, 0);
   await db.runAsync(
     'INSERT INTO body_weight_logs (id, weight, timestamp, note) VALUES (?, ?, ?, ?)',
-    [id, parseFloat(weight), timestamp, note]
+    [id, numWeight, timestamp, note]
   );
-  return { id, weight: parseFloat(weight), timestamp, note };
+  return { id, weight: numWeight, timestamp, note };
 }
 
 export async function getWeightHistory() {
@@ -368,12 +384,14 @@ export async function logExerciseSet(week, day, exerciseIndex, setIndex, weight,
   const db = await getDb();
   const id = `${week}-${day}-${exerciseIndex}-${setIndex}`;
   const timestamp = new Date().toISOString();
+  const numWeight = parseNumericInput(weight, 0);
+  const numReps = parseInt(String(reps).replace(',', '.'), 10) || 0;
   await db.runAsync(
     `INSERT OR REPLACE INTO exercise_set_logs (id, week, day, exercise_index, set_index, weight, reps, completed, timestamp)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, week, day, exerciseIndex, setIndex, parseFloat(weight) || 0, parseInt(reps) || 0, completed ? 1 : 0, timestamp]
+    [id, week, day, exerciseIndex, setIndex, numWeight, numReps, completed ? 1 : 0, timestamp]
   );
-  return { id, week, day, exerciseIndex, setIndex, weight, reps, completed, timestamp };
+  return { id, week, day, exerciseIndex, setIndex, weight: numWeight, reps: numReps, completed, timestamp };
 }
 
 export async function getExerciseSetLogs(week, day, exerciseIndex) {

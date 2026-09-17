@@ -41,7 +41,7 @@ export default function DietScreen() {
     Animated.timing(animWidth, { toValue: pct, duration: 400, useNativeDriver: false }).start();
   }, [pct]);
 
-  const targets = dietPlan.targets;
+  const targets = dietPlan?.targets || {};
 
   // Calorie & Macronutrient Totals Tracking
   const {

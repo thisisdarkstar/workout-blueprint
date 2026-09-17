@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
@@ -24,6 +24,7 @@ export default function DailyNotes({ visible: controlledVisible, onClose, hideFa
   const visible = isControlled ? controlledVisible : internalVisible;
 
   const handleClose = () => {
+    Keyboard.dismiss();
     if (isControlled) {
       onClose?.();
     } else {
@@ -41,6 +42,7 @@ export default function DailyNotes({ visible: controlledVisible, onClose, hideFa
   }
 
   async function handleSave() {
+    Keyboard.dismiss();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await saveNote(text);
     handleClose();
@@ -61,58 +63,79 @@ export default function DailyNotes({ visible: controlledVisible, onClose, hideFa
 
       <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
         <View style={styles.overlay}>
-          <View style={styles.sheet}>
-            <View style={styles.header}>
-              <View>
-                <Text style={styles.title}>Daily Notes</Text>
-                <Text style={styles.subtitle}>Week {currentWeek} • {DAYS[currentDay]}</Text>
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+          >
+            <View style={styles.sheet}>
+              <View style={styles.header}>
+                <View>
+                  <Text style={styles.title}>Daily Notes</Text>
+                  <Text style={styles.subtitle}>Week {currentWeek} • {DAYS[currentDay]}</Text>
+                </View>
+                <TouchableOpacity onPress={handleClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Ionicons name="close" size={24} color={THEME.textSecondary} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity onPress={handleClose}>
-                <Ionicons name="close" size={24} color={THEME.textSecondary} />
-              </TouchableOpacity>
-            </View>
 
-            {/* Quick Mood & Energy Chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsScroll}>
-              {QUICK_TAGS.map(tag => (
+              {/* Quick Mood & Energy Chips */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.tagsScroll}
+                keyboardShouldPersistTaps="handled"
+              >
+                {QUICK_TAGS.map(tag => (
+                  <TouchableOpacity
+                    key={tag}
+                    style={styles.tagChip}
+                    onPress={() => addTag(tag)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.tagChipText}>{tag}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <TextInput
+                style={styles.noteInput}
+                value={text}
+                onChangeText={setText}
+                placeholder="How was today's workout? Energy levels, form notes, what you felt..."
+                placeholderTextColor={THEME.textMuted}
+                multiline
+                numberOfLines={8}
+                textAlignVertical="top"
+                autoFocus
+              />
+
+              {dailyNote?.timestamp && (
+                <Text style={styles.timestamp}>
+                  Last saved: {new Date(dailyNote.timestamp).toLocaleString()}
+                </Text>
+              )}
+
+              <View style={styles.buttons}>
                 <TouchableOpacity
-                  key={tag}
-                  style={styles.tagChip}
-                  onPress={() => addTag(tag)}
+                  style={styles.cancelBtn}
+                  onPress={handleClose}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.tagChipText}>{tag}</Text>
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <TextInput
-              style={styles.noteInput}
-              value={text}
-              onChangeText={setText}
-              placeholder="How was today's workout? Energy levels, form notes, what you felt..."
-              placeholderTextColor={THEME.textMuted}
-              multiline
-              numberOfLines={8}
-              textAlignVertical="top"
-              autoFocus
-            />
-
-            {dailyNote?.timestamp && (
-              <Text style={styles.timestamp}>
-                Last saved: {new Date(dailyNote.timestamp).toLocaleString()}
-              </Text>
-            )}
-
-            <View style={styles.buttons}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={handleClose}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={styles.saveBtnText}>Save Note</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.saveBtn}
+                  onPress={handleSave}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.saveBtnText}>Save Note</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </>

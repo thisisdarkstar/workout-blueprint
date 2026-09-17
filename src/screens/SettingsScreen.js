@@ -19,6 +19,11 @@ import {
   EXPERIENCE_LEVELS,
   DIET_PREFERENCES,
 } from '../utils/planGenerator';
+import Constants from 'expo-constants';
+import appJson from '../../app.json';
+
+const APP_VERSION = Constants?.expoConfig?.version || appJson?.expo?.version || '1.1.0';
+const APP_BUILD = Constants?.expoConfig?.android?.versionCode || appJson?.expo?.android?.versionCode || 2;
 
 export default function SettingsScreen({ navigation }) {
   const {
@@ -352,7 +357,7 @@ export default function SettingsScreen({ navigation }) {
           <InfoRow label="App Name" value="Workout Blueprint" />
           <InfoRow label="Engine" value="Dynamic Progressive Overload" />
           <InfoRow label="Storage" value="Local SQLite (Offline-First)" />
-          <InfoRow label="Version" value="1.0.0" />
+          <InfoRow label="Version" value={`v${APP_VERSION} (Build ${APP_BUILD})`} />
         </View>
 
         {/* Danger Zone */}

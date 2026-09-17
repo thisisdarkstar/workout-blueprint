@@ -9,7 +9,11 @@ import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
+  try {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+  } catch (e) {
+    // Ignore in Expo Go or if unsupported
+  }
 }
 
 function allDoneCount(meal, completions) {

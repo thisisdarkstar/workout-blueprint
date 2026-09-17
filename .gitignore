@@ -16,9 +16,10 @@ ios/build/
 ios/Pods/
 ios/.xcode.env.local
 
-# Release APKs (attach to GitHub Releases, not committed to git)
+# Release APKs & AAB bundles (attach to GitHub Releases / Play Console, not committed to git)
 *.apk
-
+*.aab
+*.keystore
 *.zip
 
 # Generated icon script (dev only)
@@ -44,3 +45,6 @@ yarn-error.log*
 # OS
 .DS_Store
 Thumbs.db
+
+# other files
+PLAY_STORE_CHECKLIST.md

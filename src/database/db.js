@@ -80,6 +80,13 @@ async function initSchema(db) {
       completed INTEGER DEFAULT 0,
       timestamp TEXT
     );
+
+    CREATE INDEX IF NOT EXISTS idx_workout_comp_week_day ON workout_completions(week, day);
+    CREATE INDEX IF NOT EXISTS idx_set_logs_week_day_ex ON exercise_set_logs(week, day, exercise_index);
+    CREATE INDEX IF NOT EXISTS idx_meal_comp_week_day ON meal_completions(week, day);
+    CREATE INDEX IF NOT EXISTS idx_water_week_day ON water_tracking(week, day);
+    CREATE INDEX IF NOT EXISTS idx_daily_notes_week_day ON daily_notes(week, day);
+    CREATE INDEX IF NOT EXISTS idx_body_weight_timestamp ON body_weight_logs(timestamp);
   `);
 }
 
@@ -424,16 +431,18 @@ export async function getWeeklyVolumeStats(week) {
 
 export async function resetAllData() {
   const db = await getDb();
-  await db.execAsync(`
-    DELETE FROM settings;
-    DELETE FROM workout_completions;
-    DELETE FROM meal_completions;
-    DELETE FROM water_tracking;
-    DELETE FROM daily_notes;
-    DELETE FROM weekly_reviews;
-    DELETE FROM body_weight_logs;
-    DELETE FROM exercise_set_logs;
-  `);
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      DELETE FROM settings;
+      DELETE FROM workout_completions;
+      DELETE FROM meal_completions;
+      DELETE FROM water_tracking;
+      DELETE FROM daily_notes;
+      DELETE FROM weekly_reviews;
+      DELETE FROM body_weight_logs;
+      DELETE FROM exercise_set_logs;
+    `);
+  });
 }
 
 // ── Backup & Restore ───────────────────────────────────────────────────────────
@@ -472,68 +481,79 @@ export async function importUserData(backupJson) {
   const db = await getDb();
   const d = backupJson.data;
 
-  await resetAllData();
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      DELETE FROM settings;
+      DELETE FROM workout_completions;
+      DELETE FROM meal_completions;
+      DELETE FROM water_tracking;
+      DELETE FROM daily_notes;
+      DELETE FROM weekly_reviews;
+      DELETE FROM body_weight_logs;
+      DELETE FROM exercise_set_logs;
+    `);
 
-  if (Array.isArray(d.settings)) {
-    for (const r of d.settings) {
-      await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [r.key, r.value]);
+    if (Array.isArray(d.settings)) {
+      for (const r of d.settings) {
+        await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [r.key, r.value]);
+      }
     }
-  }
-  if (Array.isArray(d.workouts)) {
-    for (const r of d.workouts) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [r.id, r.week, r.day, r.exercise_index, r.completed, r.sets_completed, r.log_note, r.timestamp]
-      );
+    if (Array.isArray(d.workouts)) {
+      for (const r of d.workouts) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO workout_completions (id, week, day, exercise_index, completed, sets_completed, log_note, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [r.id, r.week, r.day, r.exercise_index, r.completed, r.sets_completed, r.log_note, r.timestamp]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.meals)) {
-    for (const r of d.meals) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO meal_completions (id, week, day, meal_id, item_index, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [r.id, r.week, r.day, r.meal_id, r.item_index, r.completed, r.timestamp]
-      );
+    if (Array.isArray(d.meals)) {
+      for (const r of d.meals) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO meal_completions (id, week, day, meal_id, item_index, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [r.id, r.week, r.day, r.meal_id, r.item_index, r.completed, r.timestamp]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.water)) {
-    for (const r of d.water) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO water_tracking (id, week, day, glasses) VALUES (?, ?, ?, ?)',
-        [r.id, r.week, r.day, r.glasses]
-      );
+    if (Array.isArray(d.water)) {
+      for (const r of d.water) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO water_tracking (id, week, day, glasses) VALUES (?, ?, ?, ?)',
+          [r.id, r.week, r.day, r.glasses]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.notes)) {
-    for (const r of d.notes) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO daily_notes (id, week, day, note, timestamp) VALUES (?, ?, ?, ?, ?)',
-        [r.id, r.week, r.day, r.note, r.timestamp]
-      );
+    if (Array.isArray(d.notes)) {
+      for (const r of d.notes) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO daily_notes (id, week, day, note, timestamp) VALUES (?, ?, ?, ?, ?)',
+          [r.id, r.week, r.day, r.note, r.timestamp]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.reviews)) {
-    for (const r of d.reviews) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO weekly_reviews (week, rating, reflection, timestamp) VALUES (?, ?, ?, ?)',
-        [r.week, r.rating, r.reflection, r.timestamp]
-      );
+    if (Array.isArray(d.reviews)) {
+      for (const r of d.reviews) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO weekly_reviews (week, rating, reflection, timestamp) VALUES (?, ?, ?, ?)',
+          [r.week, r.rating, r.reflection, r.timestamp]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.weights)) {
-    for (const r of d.weights) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO body_weight_logs (id, weight, timestamp, note) VALUES (?, ?, ?, ?)',
-        [r.id, r.weight, r.timestamp, r.note]
-      );
+    if (Array.isArray(d.weights)) {
+      for (const r of d.weights) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO body_weight_logs (id, weight, timestamp, note) VALUES (?, ?, ?, ?)',
+          [r.id, r.weight, r.timestamp, r.note]
+        );
+      }
     }
-  }
-  if (Array.isArray(d.setLogs)) {
-    for (const r of d.setLogs) {
-      await db.runAsync(
-        'INSERT OR REPLACE INTO exercise_set_logs (id, week, day, exercise_index, set_index, weight, reps, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [r.id, r.week, r.day, r.exercise_index, r.set_index, r.weight, r.reps, r.completed, r.timestamp]
-      );
+    if (Array.isArray(d.setLogs)) {
+      for (const r of d.setLogs) {
+        await db.runAsync(
+          'INSERT OR REPLACE INTO exercise_set_logs (id, week, day, exercise_index, set_index, weight, reps, completed, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [r.id, r.week, r.day, r.exercise_index, r.set_index, r.weight, r.reps, r.completed, r.timestamp]
+        );
+      }
     }
-  }
+  });
 }
 

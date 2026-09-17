@@ -8,7 +8,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
-import * as IntentLauncher from 'expo-intent-launcher';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING } from '../constants/theme';
 import { getPhase, isRestDay, DAYS } from '../data/workoutData';
@@ -29,6 +28,7 @@ export default function WorkoutScreen() {
     toggleExerciseCompletion, streak,
     getEffectiveWorkout, getEffectivePhases,
     dailyNote, waterGlasses, isEffectiveRest,
+    reloadDayData,
   } = useApp();
 
   const { width } = useWindowDimensions();
@@ -51,12 +51,12 @@ export default function WorkoutScreen() {
     () => getEffectiveWorkout(currentWeek, currentDay),
     [currentWeek, currentDay, getEffectiveWorkout]
   );
-  const isRest = workout.isRest ?? (isEffectiveRest ? isEffectiveRest(currentDay) : isRestDay(currentDay));
+  const isRest = workout?.isRest ?? (isEffectiveRest ? isEffectiveRest(currentDay) : isRestDay(currentDay));
   const phase = getPhase(currentWeek);
-  const phaseColor = getEffectivePhases()[phase]?.color || THEME.neon;
+  const phaseColor = getEffectivePhases()?.[phase]?.color || THEME.neon;
 
-  const completedCount = workout.exercises.filter((_, i) => workoutCompletions[i]?.completed === 1).length;
-  const totalCount = workout.exercises.length;
+  const completedCount = (workout?.exercises || []).filter((_, i) => workoutCompletions[i]?.completed === 1).length;
+  const totalCount = workout?.exercises?.length || 0;
   const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const animWidth = useRef(new Animated.Value(pct)).current;
@@ -179,8 +179,13 @@ export default function WorkoutScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await new Promise(r => setTimeout(r, 600));
-    setRefreshing(false);
+    try {
+      if (reloadDayData) await reloadDayData();
+    } catch (e) {
+      console.warn('WorkoutScreen refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   return (
@@ -247,7 +252,7 @@ export default function WorkoutScreen() {
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.workoutTitle}>{workout.title}</Text>
+          <Text style={styles.workoutTitle}>{workout?.title || 'Workout'}</Text>
           {!isRest && completedCount < totalCount && (
             <TouchableOpacity style={styles.completeAllBtn} onPress={completeAll}>
               <Ionicons name="checkmark-done" size={14} color={THEME.background} />
@@ -274,7 +279,7 @@ export default function WorkoutScreen() {
           </View>
         )}
 
-        {workout.exercises.map((ex, i) => (
+        {(workout?.exercises || []).map((ex, i) => (
           <ExerciseItem
             key={`${currentWeek}-${currentDay}-${i}`}
             exercise={ex}

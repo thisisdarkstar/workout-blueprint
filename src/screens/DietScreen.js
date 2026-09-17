@@ -16,6 +16,7 @@ export default function DietScreen() {
   const {
     currentDay, mealCompletions, waterGlasses, waterTarget,
     getEffectiveDiet, dailyNote, userProfile, customPlan,
+    reloadDayData,
   } = useApp();
 
   const { width } = useWindowDimensions();
@@ -28,9 +29,10 @@ export default function DietScreen() {
   const dietPlan = useMemo(() => getEffectiveDiet(currentDay), [currentDay, getEffectiveDiet]);
 
   // Count completed meal items
-  const totalItems = dietPlan.meals.reduce((sum, meal) => sum + meal.items.length, 0);
-  const completedItems = dietPlan.meals.reduce((sum, meal) => {
-    return sum + meal.items.filter((_, i) => mealCompletions[`${meal.id}-${i}`]?.completed === 1).length;
+  const mealsList = dietPlan?.meals || [];
+  const totalItems = mealsList.reduce((sum, meal) => sum + (meal.items?.length || 0), 0);
+  const completedItems = mealsList.reduce((sum, meal) => {
+    return sum + (meal.items || []).filter((_, i) => mealCompletions[`${meal.id}-${i}`]?.completed === 1).length;
   }, 0);
   const pct = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
 
@@ -57,7 +59,7 @@ export default function DietScreen() {
     let tCarb = customPlan?.targets?.carbGrams || 0;
     let tFat = customPlan?.targets?.fatGrams || 0;
 
-    dietPlan.meals.forEach((meal) => {
+    (dietPlan?.meals || []).forEach((meal) => {
       let mealCals = 0;
       let mealPro = 0;
       let mealCarbs = 0;
@@ -160,9 +162,14 @@ export default function DietScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await new Promise(r => setTimeout(r, 600));
-    setRefreshing(false);
-  }, []);
+    try {
+      if (reloadDayData) await reloadDayData();
+    } catch (e) {
+      console.warn('DietScreen refresh error:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [reloadDayData]);
 
   const calsRemaining = Math.max(0, targetCals - loggedCals);
   const proRemaining = Math.max(0, targetPro - loggedPro);
@@ -318,7 +325,7 @@ export default function DietScreen() {
         </View>
 
         {/* Meal Cards */}
-        {dietPlan.meals.map(meal => (
+        {(dietPlan?.meals || []).map(meal => (
           <MealItem key={meal.id} meal={meal} />
         ))}
 

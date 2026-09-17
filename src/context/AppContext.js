@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   getSetting, setSetting, getAllSettings,
   getWorkoutCompletions, toggleExercise, updateSets, updateLogNote,
@@ -44,6 +44,8 @@ export function AppProvider({ children }) {
   const [streak, setStreak] = useState(0);
   const [weekCompletionDays, setWeekCompletionDays] = useState(new Set());
   const [daySetLogs, setDaySetLogs] = useState({});
+  const [weightLogs, setWeightLogs] = useState([]);
+  const [latestWeight, setLatestWeight] = useState(null);
 
   // Helper to check if a day is a rest day according to the user's custom schedule
   const isEffectiveRest = useCallback((dayIdx) => {
@@ -190,58 +192,86 @@ export function AppProvider({ children }) {
 
   // Workout actions
   const toggleExerciseCompletion = useCallback(async (exerciseIndex) => {
-    const current = workoutCompletions[exerciseIndex];
-    const isCompleted = current?.completed === 1;
-    await toggleExercise(currentWeek, currentDay, exerciseIndex, isCompleted);
-    const [updated, weekStats] = await Promise.all([
-      getWorkoutCompletions(currentWeek, currentDay),
-      getWeeklyWorkoutStats(currentWeek),
-    ]);
-    setWorkoutCompletions(updated);
-    setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
-    await calcStreak();
+    try {
+      const current = workoutCompletions[exerciseIndex];
+      const isCompleted = current?.completed === 1;
+      await toggleExercise(currentWeek, currentDay, exerciseIndex, isCompleted);
+      const [updated, weekStats] = await Promise.all([
+        getWorkoutCompletions(currentWeek, currentDay),
+        getWeeklyWorkoutStats(currentWeek),
+      ]);
+      setWorkoutCompletions(updated);
+      setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
+      await calcStreak();
+    } catch (err) {
+      console.error('toggleExerciseCompletion error:', err);
+    }
   }, [currentWeek, currentDay, workoutCompletions]);
 
   const updateExerciseSets = useCallback(async (exerciseIndex, sets) => {
-    await updateSets(currentWeek, currentDay, exerciseIndex, sets);
-    const updated = await getWorkoutCompletions(currentWeek, currentDay);
-    setWorkoutCompletions(updated);
+    try {
+      await updateSets(currentWeek, currentDay, exerciseIndex, sets);
+      const updated = await getWorkoutCompletions(currentWeek, currentDay);
+      setWorkoutCompletions(updated);
+    } catch (err) {
+      console.error('updateExerciseSets error:', err);
+    }
   }, [currentWeek, currentDay]);
 
   const updateExerciseNote = useCallback(async (exerciseIndex, note) => {
-    await updateLogNote(currentWeek, currentDay, exerciseIndex, note);
-    const updated = await getWorkoutCompletions(currentWeek, currentDay);
-    setWorkoutCompletions(updated);
+    try {
+      await updateLogNote(currentWeek, currentDay, exerciseIndex, note);
+      const updated = await getWorkoutCompletions(currentWeek, currentDay);
+      setWorkoutCompletions(updated);
+    } catch (err) {
+      console.error('updateExerciseNote error:', err);
+    }
   }, [currentWeek, currentDay]);
 
   // Meal actions
   const toggleMeal = useCallback(async (mealId, itemIndex) => {
-    const key = `${mealId}-${itemIndex}`;
-    const current = mealCompletions[key];
-    const isCompleted = current?.completed === 1;
-    await toggleMealItem(currentWeek, currentDay, mealId, itemIndex, isCompleted);
-    const updated = await getMealCompletions(currentWeek, currentDay);
-    setMealCompletions(updated);
+    try {
+      const key = `${mealId}-${itemIndex}`;
+      const current = mealCompletions[key];
+      const isCompleted = current?.completed === 1;
+      await toggleMealItem(currentWeek, currentDay, mealId, itemIndex, isCompleted);
+      const updated = await getMealCompletions(currentWeek, currentDay);
+      setMealCompletions(updated);
+    } catch (err) {
+      console.error('toggleMeal error:', err);
+    }
   }, [currentWeek, currentDay, mealCompletions]);
 
   // Water actions
   const updateWater = useCallback(async (glasses) => {
-    await setWaterGlasses(currentWeek, currentDay, glasses);
-    setWaterGlassesState(glasses);
+    try {
+      await setWaterGlasses(currentWeek, currentDay, glasses);
+      setWaterGlassesState(glasses);
+    } catch (err) {
+      console.error('updateWater error:', err);
+    }
   }, [currentWeek, currentDay]);
 
   // Notes actions
   const saveNote = useCallback(async (note) => {
-    await saveDailyNote(currentWeek, currentDay, note);
-    const updated = await getDailyNote(currentWeek, currentDay);
-    setDailyNoteState(updated);
+    try {
+      await saveDailyNote(currentWeek, currentDay, note);
+      const updated = await getDailyNote(currentWeek, currentDay);
+      setDailyNoteState(updated);
+    } catch (err) {
+      console.error('saveNote error:', err);
+    }
   }, [currentWeek, currentDay]);
 
   // Weekly review
   const saveReview = useCallback(async (rating, reflection) => {
-    await saveWeeklyReview(currentWeek, rating, reflection);
-    const updated = await getWeeklyReview(currentWeek);
-    setWeeklyReviewState(updated);
+    try {
+      await saveWeeklyReview(currentWeek, rating, reflection);
+      const updated = await getWeeklyReview(currentWeek);
+      setWeeklyReviewState(updated);
+    } catch (err) {
+      console.error('saveReview error:', err);
+    }
   }, [currentWeek]);
 
   // Body Weight Tracking
@@ -493,7 +523,11 @@ export function AppProvider({ children }) {
     return customPlan?.phases || DEFAULT_PHASES;
   }, [customPlan]);
 
-  const value = {
+  const reloadDayData = useCallback(() => {
+    return loadDayData(currentWeek, currentDay);
+  }, [currentWeek, currentDay]);
+
+  const value = useMemo(() => ({
     loading,
     onboardingComplete,
     startDate,
@@ -545,8 +579,58 @@ export function AppProvider({ children }) {
     getAllReviews,
     getWeeklyMealCompletions,
     getWeeklyWaterStats,
-    reloadDayData: () => loadDayData(currentWeek, currentDay),
-  };
+    reloadDayData,
+  }), [
+    loading,
+    onboardingComplete,
+    startDate,
+    currentWeek,
+    currentDay,
+    waterTarget,
+    totalWeeks,
+    goal,
+    userProfile,
+    streak,
+    customPlan,
+    workoutCompletions,
+    weekCompletionDays,
+    mealCompletions,
+    waterGlasses,
+    dailyNote,
+    weeklyReview,
+    daySetLogs,
+    isEffectiveRest,
+    navigateToDay,
+    goToToday,
+    toggleExerciseCompletion,
+    updateExerciseSets,
+    updateExerciseNote,
+    logSet,
+    fetchPrevSets,
+    swapExerciseInPlan,
+    toggleMeal,
+    updateWater,
+    saveNote,
+    saveReview,
+    completeOnboarding,
+    updateUserProfile,
+    updateWaterTarget,
+    updateGoal,
+    updateCustomPlan,
+    resetCustomPlan,
+    resetAllProgress,
+    getEffectiveWorkout,
+    getEffectiveDiet,
+    getEffectivePhases,
+    weightLogs,
+    latestWeight,
+    addWeightLog,
+    removeWeightLog,
+    loadWeightData,
+    exportBackup,
+    restoreBackup,
+    reloadDayData,
+  ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -25,8 +25,8 @@ export default function PhasesTab({ phases, setPhases }) {
 
   return (
     <ScrollView style={styles.tabContent} contentContainerStyle={styles.tabInner} showsVerticalScrollIndicator={false}>
-      {Object.entries(phases).map(([key, phase]) => (
-        <View key={key} style={[styles.phaseCard, { borderLeftColor: phase.color }]}>
+      {Object.entries(phases || {}).map(([key, phase]) => (
+        <View key={key} style={[styles.phaseCard, { borderLeftColor: phase?.color || '#00ff88' }]}>
           <View style={styles.twoCol}>
             <View style={[styles.inputGroup, { flex: 1 }]}>
               <Text style={styles.inputLabel}>Phase Name</Text>

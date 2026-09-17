@@ -120,6 +120,37 @@ export default function WaterTracker({ visible: controlledVisible, onClose, hide
               })}
             </View>
 
+            {/* Hydration Container Quick Presets */}
+            <View style={styles.presetContainerRow}>
+              <TouchableOpacity
+                style={[styles.containerPresetBtn, waterGlasses + 1 > waterTarget && styles.quickAddBtnDisabled]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  updateWater(Math.min(waterTarget, waterGlasses + 1));
+                }}
+                disabled={waterGlasses + 1 > waterTarget}
+              >
+                <Ionicons name="wine-outline" size={16} color={waterGlasses + 1 > waterTarget ? THEME.textMuted : THEME.cyan} />
+                <Text style={[styles.containerPresetText, waterGlasses + 1 > waterTarget && { color: THEME.textMuted }]}>
+                  +250ml Glass
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.containerPresetBtn, waterGlasses + 2 > waterTarget && styles.quickAddBtnDisabled]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  updateWater(Math.min(waterTarget, waterGlasses + 2));
+                }}
+                disabled={waterGlasses + 2 > waterTarget}
+              >
+                <Ionicons name="water" size={16} color={waterGlasses + 2 > waterTarget ? THEME.textMuted : THEME.neon} />
+                <Text style={[styles.containerPresetText, { color: waterGlasses + 2 > waterTarget ? THEME.textMuted : THEME.neon }]}>
+                  +500ml Bottle
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             {/* Quick add buttons */}
             <View style={styles.quickAddRow}>
               {[1, 2, 3, 4].map(n => (
@@ -183,7 +214,20 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: 8, backgroundColor: THEME.card,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: THEME.border,
   },
-  glassFilled: { backgroundColor: THEME.cyan + '22', borderColor: THEME.cyan + '66' },
+  presetContainerRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  containerPresetBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: THEME.card,
+    borderWidth: 1.5,
+    borderColor: THEME.border,
+  },
+  containerPresetText: { color: THEME.text, fontSize: FONTS.xs, fontWeight: '700' },
   quickAddRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   quickAddBtn: {
     flex: 1, paddingVertical: 12, borderRadius: 10,

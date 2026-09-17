@@ -61,8 +61,8 @@ export default function StatsScreen() {
   const chartLabels = DAYS.map(d => d.slice(0, 2));
   const chartData = DAYS.map((_, dayIdx) => {
     const dayWorkout = getEffectiveWorkout(currentWeek, dayIdx);
-    const dayExercises = dayWorkout.exercises.length;
-    if (dayWorkout.isRest) return 0;
+    const dayExercises = dayWorkout?.exercises?.length || 0;
+    if (dayWorkout?.isRest) return 0;
     const stat = weekStats.find(s => s.day === dayIdx);
     return stat ? Math.round((stat.done / Math.max(dayExercises, 1)) * 100) : 0;
   });
@@ -298,19 +298,19 @@ export default function StatsScreen() {
 
         {/* All Phases List */}
         <Text style={styles.sectionTitle}>16-Week Periodization Roadmap</Text>
-        {Object.entries(effectivePhases).map(([num, p]) => {
+        {Object.entries(effectivePhases || {}).map(([num, p]) => {
           const phNum = parseInt(num, 10);
           const isCurrent = phase === phNum;
           const isDone = phase > phNum;
           return (
-            <View key={num} style={[styles.phaseCard, { borderLeftColor: p.color, opacity: isDone ? 0.6 : 1 }]}>
+            <View key={num} style={[styles.phaseCard, { borderLeftColor: p?.color || THEME.neon, opacity: isDone ? 0.6 : 1 }]}>
               <View style={styles.phaseCardRow}>
-                <Text style={[styles.phaseCardName, { color: p.color }]}>
-                  {isDone ? '✓ ' : isCurrent ? '▶ ' : ''}{p.name}
+                <Text style={[styles.phaseCardName, { color: p?.color || THEME.neon }]}>
+                  {isDone ? '✓ ' : isCurrent ? '▶ ' : ''}{p?.name || `Phase ${num}`}
                 </Text>
-                <Text style={styles.phaseCardWeeks}>{p.weeks}</Text>
+                <Text style={styles.phaseCardWeeks}>{p?.weeks || ''}</Text>
               </View>
-              <Text style={styles.phaseCardFocus}>{p.focus}</Text>
+              <Text style={styles.phaseCardFocus}>{p?.focus || ''}</Text>
             </View>
           );
         })}

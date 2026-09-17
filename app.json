@@ -9,13 +9,12 @@
     "backgroundColor": "#0a0a0a",
     "android": {
       "package": "com.workouttracker.app",
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#0a0a0a"
       },
-      "permissions": [
-        "android.permission.ACCESS_NOTIFICATION_POLICY"
-      ]
+      "permissions": []
     },
     "ios": {
       "icon": "./assets/icon.png"

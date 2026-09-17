@@ -10,6 +10,7 @@ import { useFonts } from 'expo-font';
 
 import { AppProvider, useApp } from './src/context/AppContext';
 import { THEME } from './src/constants/theme';
+import ErrorBoundary from './src/components/common/ErrorBoundary';
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import WorkoutScreen from './src/screens/WorkoutScreen';
@@ -94,12 +95,14 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <NavigationContainer>
-          <StatusBar style="light" backgroundColor={THEME.background} />
-          <RootNavigator />
-        </NavigationContainer>
-      </AppProvider>
+      <ErrorBoundary>
+        <AppProvider>
+          <NavigationContainer>
+            <StatusBar style="light" backgroundColor={THEME.background} />
+            <RootNavigator />
+          </NavigationContainer>
+        </AppProvider>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

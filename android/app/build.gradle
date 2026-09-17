@@ -113,9 +113,9 @@ android {
         coreLibraryDesugaringEnabled true
     }
 
-    namespace 'com.workouttracker.app'
+    namespace 'com.workout.blueprint'
     defaultConfig {
-        applicationId 'com.workouttracker.app'
+        applicationId 'com.workout.blueprint'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

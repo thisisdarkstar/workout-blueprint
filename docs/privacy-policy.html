@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Privacy Policy for Workout Blueprint — a local-only Android workout tracking app." />
+  <title>Privacy Policy — Workout Blueprint</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+      --accent: #6c63ff; --accent-light: #a29bfe;
+      --text: #e8e8e8; --muted: #9a9a9a; --green: #00b894;
+    }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 1.7; padding: 0 1rem; }
+    header { text-align: center; padding: 3rem 1rem 2rem; border-bottom: 1px solid var(--border); margin-bottom: 2.5rem; }
+    .logo-icon { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; background: linear-gradient(135deg, var(--accent), #a29bfe); border-radius: 18px; font-size: 2rem; margin-bottom: 1rem; box-shadow: 0 8px 32px rgba(108,99,255,0.35); }
+    header h1 { font-size: 2rem; font-weight: 700; background: linear-gradient(135deg, #fff 0%, var(--accent-light) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    header p { color: var(--muted); margin-top: 0.5rem; font-size: 0.95rem; }
+    .container { max-width: 760px; margin: 0 auto; padding-bottom: 4rem; }
+    .badge { display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(0,184,148,0.1); border: 1px solid rgba(0,184,148,0.3); color: var(--green); border-radius: 50px; padding: 0.35rem 0.9rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.03em; margin-bottom: 2rem; text-transform: uppercase; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.75rem 2rem; margin-bottom: 1.25rem; transition: border-color 0.2s; }
+    section:hover { border-color: rgba(108,99,255,0.3); }
+    h2 { font-size: 1.15rem; font-weight: 700; color: var(--accent-light); margin-bottom: 0.85rem; display: flex; align-items: center; gap: 0.5rem; }
+    p { color: var(--text); margin-bottom: 0.75rem; }
+    p:last-child { margin-bottom: 0; }
+    ul { list-style: none; padding: 0; margin: 0.5rem 0; }
+    ul li { padding: 0.35rem 0 0.35rem 1.5rem; position: relative; color: var(--text); }
+    ul li::before { content: "→"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+    .highlight-box { background: rgba(0,184,148,0.07); border: 1px solid rgba(0,184,148,0.25); border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+    .highlight-box p { color: var(--green); font-weight: 600; font-size: 1rem; margin: 0; }
+    a { color: var(--accent-light); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: #2a2a2a; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.9rem; }
+    .updated { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 2rem; }
+    footer { text-align: center; border-top: 1px solid var(--border); padding: 2rem 1rem; color: var(--muted); font-size: 0.875rem; margin-top: 1rem; }
+    @media (max-width: 600px) { section { padding: 1.25rem; } header h1 { font-size: 1.6rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-icon">🏋️</div>
+    <h1>Workout Blueprint</h1>
+    <p>Privacy Policy</p>
+  </header>
+  <div class="container">
+    <div class="badge"><span>✓</span> No data collection · 100% on-device</div>
+    <div class="highlight-box">
+      <p>🔒 Workout Blueprint does <strong style="color:var(--green)">not collect, store, or share</strong> any personal data. Everything stays on your device.</p>
+    </div>
+    <section>
+      <h2>📋 Overview</h2>
+      <p>Workout Blueprint ("the App") is a personal fitness tracking application for Android. This Privacy Policy explains how the App handles your information. We take your privacy seriously — which is why our policy is simple: <strong>we collect nothing</strong>.</p>
+      <p>By using Workout Blueprint, you agree to this policy.</p>
+    </section>
+    <section>
+      <h2>📊 Information We Collect</h2>
+      <p><strong>We collect no personal information whatsoever.</strong></p>
+      <p>Workout Blueprint does not:</p>
+      <ul>
+        <li>Collect your name, email address, or any account information</li>
+        <li>Require account registration or login</li>
+        <li>Access your location, contacts, camera, or microphone</li>
+        <li>Track your usage or behavior within the app</li>
+        <li>Use cookies or any tracking technologies</li>
+        <li>Integrate third-party analytics or advertising SDKs</li>
+      </ul>
+    </section>
+    <section>
+      <h2>💾 How Your Data Is Stored</h2>
+      <p>All workout data — including your workouts, exercises, sets, weights, and progress history — is stored <strong>exclusively on your device</strong> using a local SQLite database.</p>
+      <p>This data never leaves your device. It is not synced to any server, cloud service, or third-party system.</p>
+      <p>If you uninstall the App, all locally stored data is permanently deleted from your device.</p>
+    </section>
+    <section>
+      <h2>🌐 Internet Access</h2>
+      <p>The App requests the <code>INTERNET</code> permission, which is required by the underlying React Native framework used to build the App. However, Workout Blueprint does <strong>not</strong> make any network requests and does not communicate with any external servers.</p>
+    </section>
+    <section>
+      <h2>🔑 Android Permissions Used</h2>
+      <ul>
+        <li><strong>INTERNET</strong> — Required by the React Native framework (no actual network requests are made)</li>
+        <li><strong>VIBRATE</strong> — Used for rest timer haptic feedback between sets</li>
+        <li><strong>WAKE_LOCK</strong> — Keeps the screen on during an active workout session</li>
+        <li><strong>MODIFY_AUDIO_SETTINGS</strong> — Used for audio cues during rest timers</li>
+      </ul>
+      <p>No sensitive permissions (location, camera, contacts, microphone, storage) are requested.</p>
+    </section>
+    <section>
+      <h2>👶 Children's Privacy</h2>
+      <p>Workout Blueprint does not knowingly collect any information from children under 13 years of age. Since no data is collected from any user, the App is safe for all age groups.</p>
+    </section>
+    <section>
+      <h2>🔗 Third-Party Services</h2>
+      <p>Workout Blueprint does not integrate with any third-party services, advertising networks, analytics platforms, or social media SDKs.</p>
+    </section>
+    <section>
+      <h2>🛡️ Data Security</h2>
+      <p>Because all data is stored locally on your device, its security depends on your device's own security measures (screen lock, encryption, etc.). We strongly recommend keeping your device up to date and using a secure screen lock.</p>
+    </section>
+    <section>
+      <h2>📝 Changes to This Policy</h2>
+      <p>If this Privacy Policy is updated, the revised version will be published at this URL with a new effective date. Continued use of the App after any changes constitutes acceptance of the updated policy.</p>
+    </section>
+    <section>
+      <h2>📬 Contact</h2>
+      <p>If you have any questions about this Privacy Policy, please contact the developer at:</p>
+      <!-- Replace with your actual email address -->
+      <p><a href="mailto:thisisdarkstar@duck.com">thisisdarkstar@duck.com</a></p>
+    </section>
+    <p class="updated">Effective date: September 17, 2026 &middot; Last updated: September 17, 2026</p>
+  </div>
+  <footer>
+    <p>&copy; 2026 Workout Blueprint</p>
+    <p style="margin-top:0.5rem"><a href="https://play.google.com/store/apps/details?id=com.workout.blueprint">View on Google Play</a></p>
+  </footer>
+</body>
+</html>

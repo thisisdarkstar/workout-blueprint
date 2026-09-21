@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  TextInput, Modal, Platform,
+  TextInput, Modal, Platform, ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { THEME, FONTS, SPACING, RADII } from '../../constants/theme';
@@ -35,13 +35,16 @@ export function ExportBackupModal({
             Copy or share this JSON string to back up your progress or move it to another device.
           </Text>
 
-          <TextInput
+          <ScrollView
             style={[styles.input, styles.jsonBox]}
-            value={backupJsonText}
-            multiline
-            editable={false}
-            selectTextOnFocus
-          />
+            contentContainerStyle={{ paddingBottom: 4 }}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+          >
+            <Text selectable style={styles.jsonText}>
+              {backupJsonText}
+            </Text>
+          </ScrollView>
 
           <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>
             <TouchableOpacity
@@ -99,6 +102,7 @@ export function RestoreBackupModal({
             placeholder="Paste JSON backup data here..."
             placeholderTextColor={THEME.textMuted}
             multiline
+            scrollEnabled
           />
 
           {importError ? <Text style={styles.errorText}>{importError}</Text> : null}
@@ -147,11 +151,17 @@ const styles = StyleSheet.create({
     borderColor: THEME.border,
   },
   jsonBox: {
-    height: 160,
+    height: 260,
     textAlignVertical: 'top',
     fontSize: FONTS.xs,
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     marginTop: SPACING.sm,
+  },
+  jsonText: {
+    color: THEME.text,
+    fontSize: FONTS.xs,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    lineHeight: FONTS.xs + 6,
   },
   errorText: {
     color: THEME.accent,

@@ -48,26 +48,38 @@
     /* Header */
     header {
       text-align: center;
-      padding: 4rem 1rem 3rem;
-      max-width: 780px;
+      padding: 3rem 1rem 3rem;
+      max-width: 1080px;
       margin: 0 auto;
     }
-    .logo-icon {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 72px; height: 72px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+    .feature-graphic-wrap {
+      display: block;
+      max-width: 1024px;
+      margin: 0 auto 2rem;
       border-radius: 20px;
-      font-size: 2.25rem;
-      margin-bottom: 1.25rem;
-      box-shadow: 0 12px 40px rgba(108,99,255,0.4);
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px var(--border);
+      transition: transform 0.25s, box-shadow 0.25s;
     }
+    .feature-graphic-wrap:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 24px 72px rgba(108,99,255,0.35), 0 0 0 1px rgba(108,99,255,0.4);
+      text-decoration: none;
+    }
+    .feature-graphic {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    /* H1 kept in DOM for SEO / a11y since the feature graphic renders the
+       title as raster text. Visually de-emphasized so it doesn't compete. */
     header h1 {
-      font-size: clamp(2rem, 6vw, 2.75rem);
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      background: linear-gradient(135deg, #fff 0%, var(--accent-light) 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-      line-height: 1.1;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 0.25rem;
     }
     header .tagline {
       color: var(--muted);
@@ -133,6 +145,65 @@
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 1rem;
       margin: 3rem 0 2rem;
+    }
+
+    /* Highlight showcase (screenshots) */
+    .highlight-showcase {
+      display: flex;
+      flex-direction: column;
+      gap: 3rem;
+      margin: 3.5rem 0 3rem;
+    }
+    .highlight-item {
+      display: grid;
+      grid-template-columns: minmax(220px, 300px) 1fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+    .highlight-item.reverse { direction: rtl; }
+    .highlight-item.reverse > * { direction: ltr; }
+    .phone-frame {
+      background: linear-gradient(160deg, #2a2934 0%, #16151c 100%);
+      border-radius: 34px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.02);
+      max-width: 300px;
+      justify-self: center;
+    }
+    .phone-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 26px;
+    }
+    .highlight-copy .highlight-eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.6rem;
+    }
+    .highlight-copy h3 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 0.75rem;
+      line-height: 1.25;
+    }
+    .highlight-copy p {
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.65;
+    }
+    @media (max-width: 720px) {
+      .highlight-item, .highlight-item.reverse {
+        grid-template-columns: 1fr;
+        direction: ltr;
+        text-align: center;
+        gap: 1.25rem;
+      }
+      .highlight-copy h3 { font-size: 1.25rem; }
     }
     .feature {
       background: var(--surface);
@@ -211,7 +282,16 @@
 </head>
 <body>
   <header>
-    <div class="logo-icon">🏋️</div>
+    <a class="feature-graphic-wrap" href="https://play.google.com/store/apps/details?id=com.workout.blueprint" aria-label="Get Workout Blueprint on Google Play">
+      <img
+        class="feature-graphic"
+        src="./img/feature-graphic.png"
+        alt="Workout Blueprint — 16-week boxing and strength system. Precision training, nutrition and progress analytics on your phone."
+        width="1024" height="500"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </a>
     <h1>Workout Blueprint</h1>
     <p class="tagline">
       A precision training companion for Android. 16-week periodization,
@@ -255,6 +335,50 @@
         <li class="phase p3"><div class="weeks">Weeks 9–12</div><div class="name">Phase 3 · Strength + Conditioning</div></li>
         <li class="phase p4"><div class="weeks">Weeks 13–16</div><div class="name">Phase 4 · Athletic Peak</div></li>
       </ul>
+    </section>
+
+    <section class="highlight-showcase" aria-label="Screenshots of Workout Blueprint">
+      <div class="highlight-item">
+        <div class="phone-frame">
+          <img src="./img/screenshots/workout.png"
+               alt="Workout tab showing Phase 1 · Foundation + Fat Loss, Week 1 of 16, Upper Body (Pull &amp; Shoulders) day with warm-up checklist and per-set logger."
+               loading="lazy" />
+        </div>
+        <div class="highlight-copy">
+          <div class="highlight-eyebrow" style="color: var(--green);">Workout</div>
+          <h3>Every set, every session</h3>
+          <p>Warm-up checklists, per-set weight and rep logging, previous-session
+             benchmarks, and auto-start rest timers — all in a single scrollable day view.</p>
+        </div>
+      </div>
+
+      <div class="highlight-item reverse">
+        <div class="phone-frame">
+          <img src="./img/screenshots/diet.png"
+               alt="Diet tab showing daily nutrition targets: 2769 kcal, 151g protein, 378g carbs, 79g fats, plus daily hydration progress and per-meal breakdown."
+               loading="lazy" />
+        </div>
+        <div class="highlight-copy">
+          <div class="highlight-eyebrow" style="color: var(--orange);">Diet &amp; Macros</div>
+          <h3>Fuel that adapts to your day</h3>
+          <p>Calorie and macro targets tuned automatically to training vs. rest days,
+             plus 1-tap hydration tracking and meal-by-meal logging.</p>
+        </div>
+      </div>
+
+      <div class="highlight-item">
+        <div class="phone-frame">
+          <img src="./img/screenshots/stats.png"
+               alt="Progress and analytics screen showing start and current weight, BMI, program journey progress bar, day streak, active week, phase indicator and volume load."
+               loading="lazy" />
+        </div>
+        <div class="highlight-copy">
+          <div class="highlight-eyebrow" style="color: var(--cyan);">Stats</div>
+          <h3>See the trend, not just the day</h3>
+          <p>Weight and BMI trajectory, day streak, weekly volume load, sets completed,
+             and phase progression — all computed locally from your logs.</p>
+        </div>
+      </div>
     </section>
 
     <div class="features">

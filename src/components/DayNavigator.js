@@ -138,7 +138,10 @@ export default function DayNavigator() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.weekLabel} onPress={() => setModalVisible(true)}>
-            <Text style={styles.weekText}>Week {currentWeek} of {totalWeeks}</Text>
+            <Text style={styles.weekText}>
+              Week {currentWeek} of {totalWeeks}
+              {workoutInfo?.weekInPhase ? ` · W${workoutInfo.weekInPhase}/4 ${workoutInfo.progressionLabel || ''}`.trimEnd() : ''}
+            </Text>
             <View style={styles.dayTypeRow}>
               <Text style={styles.dayTypeIcon}>{activeDayIcon}</Text>
               <Text style={styles.dayTypeText} numberOfLines={1}>{activeDayLabel}</Text>

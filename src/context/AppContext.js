@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   getSetting, setSetting, getAllSettings,
   getWorkoutCompletions, toggleExercise, updateSets, updateLogNote,
@@ -22,6 +22,62 @@ import {
 import { generateFullPlan } from '../utils/planGenerator';
 
 const AppContext = createContext(null);
+
+// ── Progressive Overload (per-week within a 4-week phase) ─────────────────────
+// Each phase spans 4 calendar weeks. The workout template is stored per-phase,
+// but every week within that phase must vary in volume/intensity so the user
+// visibly progresses. Weeks 1-3 build up; week 4 is a deload.
+const REP_BONUS_BY_WEEK_IN_PHASE = { 1: 0, 2: 1, 3: 2, 4: 0 };
+const SET_BONUS_BY_WEEK_IN_PHASE = { 1: 0, 2: 0, 3: 1, 4: 0 };
+const PROGRESSION_LABELS = {
+  1: 'Accumulation',
+  2: 'Progression',
+  3: 'Overload',
+  4: 'Deload',
+};
+
+/**
+ * Return a new exercise object whose sets/reps have been shifted by the
+ * per-week progression rules. Duration-only entries (warm-ups, planks,
+ * mobility work) are passed through unchanged.
+ */
+function applyWeekProgression(exercise, weekInPhase) {
+  if (!exercise) return exercise;
+  if (exercise.duration && exercise.sets == null && exercise.reps == null) {
+    return exercise;
+  }
+
+  const repBonus = REP_BONUS_BY_WEEK_IN_PHASE[weekInPhase] || 0;
+  const setBonus = SET_BONUS_BY_WEEK_IN_PHASE[weekInPhase] || 0;
+  if (repBonus === 0 && setBonus === 0) return exercise;
+
+  const next = { ...exercise };
+
+  if (typeof exercise.sets === 'number' && setBonus !== 0) {
+    next.sets = Math.max(1, exercise.sets + setBonus);
+  }
+
+  if (typeof exercise.reps === 'string' && repBonus !== 0) {
+    const trimmed = exercise.reps.trim();
+    // Skip time-based reps like "20 sec", "1 min", "45s"
+    const isTimeBased = /(sec|min|hr|hour)/i.test(trimmed) || /^\d+\s*[sm]$/i.test(trimmed);
+    if (!isTimeBased) {
+      const range = trimmed.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (range) {
+        const lo = Math.max(1, parseInt(range[1], 10) + repBonus);
+        const hi = Math.max(lo, parseInt(range[2], 10) + repBonus);
+        next.reps = `${lo}-${hi}`;
+      } else {
+        const single = trimmed.match(/^(\d+)$/);
+        if (single) {
+          next.reps = String(Math.max(1, parseInt(single[1], 10) + repBonus));
+        }
+      }
+    }
+  }
+
+  return next;
+}
 
 export function AppProvider({ children }) {
   const [loading, setLoading] = useState(true);
@@ -47,6 +103,13 @@ export function AppProvider({ children }) {
   const [daySetLogs, setDaySetLogs] = useState({});
   const [weightLogs, setWeightLogs] = useState([]);
   const [latestWeight, setLatestWeight] = useState(null);
+
+  // Token that identifies the currently-active (week, day) slot. Every
+  // `loadDayData` call bumps it. Async DB fetches (from loadDayData or
+  // mutations) capture the token at start and refuse to write state back
+  // if the user has navigated to a different week/day in the meantime.
+  // This prevents previous-week completions from bleeding into a new week.
+  const loadTokenRef = useRef(0);
 
   // Helper to check if a day is a rest day according to the user's custom schedule
   const isEffectiveRest = useCallback((dayIdx) => {
@@ -114,6 +177,10 @@ export function AppProvider({ children }) {
   }, []);
 
   async function loadDayData(week, day) {
+    // Bump the load token — any previously in-flight load or mutation that
+    // captured an older token will be discarded when it tries to write.
+    const token = ++loadTokenRef.current;
+
     setWorkoutCompletions({});
     setMealCompletions({});
     setWaterGlassesState(0);
@@ -131,6 +198,11 @@ export function AppProvider({ children }) {
       getWeeklyWorkoutStats(week),
       getAllDaySetLogs(week, day),
     ]);
+
+    // A newer navigate/load has started while we were awaiting — bail out
+    // so we don't clobber the fresh slot's state with stale week data.
+    if (loadTokenRef.current !== token) return;
+
     setWorkoutCompletions(wc);
     setMealCompletions(mc);
     setWaterGlassesState(wg);
@@ -193,14 +265,19 @@ export function AppProvider({ children }) {
 
   // Workout actions
   const toggleExerciseCompletion = useCallback(async (exerciseIndex) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
       const current = workoutCompletions[exerciseIndex];
       const isCompleted = current?.completed === 1;
-      await toggleExercise(currentWeek, currentDay, exerciseIndex, isCompleted);
+      await toggleExercise(week, day, exerciseIndex, isCompleted);
       const [updated, weekStats] = await Promise.all([
-        getWorkoutCompletions(currentWeek, currentDay),
-        getWeeklyWorkoutStats(currentWeek),
+        getWorkoutCompletions(week, day),
+        getWeeklyWorkoutStats(week),
       ]);
+      // Skip if the user has navigated to a different (week, day) meanwhile.
+      if (loadTokenRef.current !== token) return;
       setWorkoutCompletions(updated);
       setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
       await calcStreak();
@@ -210,12 +287,16 @@ export function AppProvider({ children }) {
   }, [currentWeek, currentDay, workoutCompletions]);
 
   const updateExerciseSets = useCallback(async (exerciseIndex, sets, autoCompleted = null) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
-      await updateSets(currentWeek, currentDay, exerciseIndex, sets, autoCompleted);
+      await updateSets(week, day, exerciseIndex, sets, autoCompleted);
       const [updated, weekStats] = await Promise.all([
-        getWorkoutCompletions(currentWeek, currentDay),
-        getWeeklyWorkoutStats(currentWeek),
+        getWorkoutCompletions(week, day),
+        getWeeklyWorkoutStats(week),
       ]);
+      if (loadTokenRef.current !== token) return;
       setWorkoutCompletions(updated);
       setWeekCompletionDays(new Set(weekStats.filter(r => r.done > 0).map(r => r.day)));
       if (autoCompleted !== null) {
@@ -227,9 +308,13 @@ export function AppProvider({ children }) {
   }, [currentWeek, currentDay]);
 
   const updateExerciseNote = useCallback(async (exerciseIndex, note) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
-      await updateLogNote(currentWeek, currentDay, exerciseIndex, note);
-      const updated = await getWorkoutCompletions(currentWeek, currentDay);
+      await updateLogNote(week, day, exerciseIndex, note);
+      const updated = await getWorkoutCompletions(week, day);
+      if (loadTokenRef.current !== token) return;
       setWorkoutCompletions(updated);
     } catch (err) {
       console.error('updateExerciseNote error:', err);
@@ -238,12 +323,16 @@ export function AppProvider({ children }) {
 
   // Meal actions
   const toggleMeal = useCallback(async (mealId, itemIndex) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
       const key = `${mealId}-${itemIndex}`;
       const current = mealCompletions[key];
       const isCompleted = current?.completed === 1;
-      await toggleMealItem(currentWeek, currentDay, mealId, itemIndex, isCompleted);
-      const updated = await getMealCompletions(currentWeek, currentDay);
+      await toggleMealItem(week, day, mealId, itemIndex, isCompleted);
+      const updated = await getMealCompletions(week, day);
+      if (loadTokenRef.current !== token) return;
       setMealCompletions(updated);
     } catch (err) {
       console.error('toggleMeal error:', err);
@@ -252,8 +341,12 @@ export function AppProvider({ children }) {
 
   // Water actions
   const updateWater = useCallback(async (glasses) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
-      await setWaterGlasses(currentWeek, currentDay, glasses);
+      await setWaterGlasses(week, day, glasses);
+      if (loadTokenRef.current !== token) return;
       setWaterGlassesState(glasses);
     } catch (err) {
       console.error('updateWater error:', err);
@@ -262,9 +355,13 @@ export function AppProvider({ children }) {
 
   // Notes actions
   const saveNote = useCallback(async (note) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
     try {
-      await saveDailyNote(currentWeek, currentDay, note);
-      const updated = await getDailyNote(currentWeek, currentDay);
+      await saveDailyNote(week, day, note);
+      const updated = await getDailyNote(week, day);
+      if (loadTokenRef.current !== token) return;
       setDailyNoteState(updated);
     } catch (err) {
       console.error('saveNote error:', err);
@@ -273,9 +370,12 @@ export function AppProvider({ children }) {
 
   // Weekly review
   const saveReview = useCallback(async (rating, reflection) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
     try {
-      await saveWeeklyReview(currentWeek, rating, reflection);
-      const updated = await getWeeklyReview(currentWeek);
+      await saveWeeklyReview(week, rating, reflection);
+      const updated = await getWeeklyReview(week);
+      if (loadTokenRef.current !== token) return;
       setWeeklyReviewState(updated);
     } catch (err) {
       console.error('saveReview error:', err);
@@ -400,6 +500,10 @@ export function AppProvider({ children }) {
   }, []);
 
   const logSet = useCallback(async (exerciseIndex, setIndex, weight, reps, completed = 1) => {
+    const token = loadTokenRef.current;
+    const week = currentWeek;
+    const day = currentDay;
+
     // Optimistic update
     setDaySetLogs(prev => {
       const next = { ...prev };
@@ -415,8 +519,9 @@ export function AppProvider({ children }) {
       return next;
     });
 
-    await logExerciseSet(currentWeek, currentDay, exerciseIndex, setIndex, weight, reps, completed);
-    const updatedDaySets = await getAllDaySetLogs(currentWeek, currentDay);
+    await logExerciseSet(week, day, exerciseIndex, setIndex, weight, reps, completed);
+    const updatedDaySets = await getAllDaySetLogs(week, day);
+    if (loadTokenRef.current !== token) return;
     const setLogsMap = {};
     (updatedDaySets || []).forEach(s => {
       if (!setLogsMap[s.exercise_index]) setLogsMap[s.exercise_index] = [];
@@ -503,6 +608,9 @@ export function AppProvider({ children }) {
 
   const getEffectiveWorkout = useCallback((week, day) => {
     const phase = getPhase(week);
+    const weekInPhase = ((week - 1) % 4) + 1; // 1..4 within the current phase
+    const progress = (exs) => (exs || []).map(ex => applyWeekProgression(ex, weekInPhase));
+
     if (customPlan?.weeklySchedule && customPlan?.workoutPlans) {
       const daySlot = customPlan.weeklySchedule[day];
       if (daySlot) {
@@ -511,11 +619,13 @@ export function AppProvider({ children }) {
         if (template) {
           return {
             title: template.title || daySlot.label,
-            exercises: template.exercises || [],
+            exercises: progress(template.exercises),
             isRest: !!daySlot.isRest,
             dayType: daySlot.type,
             dayLabel: daySlot.label,
             dayIcon: daySlot.icon,
+            weekInPhase,
+            progressionLabel: PROGRESSION_LABELS[weekInPhase],
           };
         }
       }
@@ -527,18 +637,22 @@ export function AppProvider({ children }) {
       if (template) {
         return {
           title: template.title,
-          exercises: template.exercises || [],
+          exercises: progress(template.exercises),
           isRest: isRestDay(day),
           dayType,
+          weekInPhase,
+          progressionLabel: PROGRESSION_LABELS[weekInPhase],
         };
       }
     }
     const fallback = getWorkoutForDay(week, day);
     return {
       title: fallback.title,
-      exercises: fallback.exercises || [],
+      exercises: progress(fallback.exercises),
       isRest: isRestDay(day),
       dayType: getDayType(day),
+      weekInPhase,
+      progressionLabel: PROGRESSION_LABELS[weekInPhase],
     };
   }, [customPlan]);
 

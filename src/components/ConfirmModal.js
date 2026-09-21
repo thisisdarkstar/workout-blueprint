@@ -16,6 +16,7 @@ export default function ConfirmModal({
   visible,
   onClose,
   onConfirm,
+  onRequestClose,
   title = 'Are you sure?',
   subtitle = 'This action cannot be undone.',
   icon = 'warning',
@@ -106,7 +107,7 @@ export default function ConfirmModal({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={handleCancel}
+      onRequestClose={onRequestClose || handleCancel}
       statusBarTranslucent
     >
       <Animated.View style={[styles.overlay, { opacity: opacityAnim }]}>

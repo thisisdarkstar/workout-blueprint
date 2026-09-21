@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   ScrollView, Animated, Platform, KeyboardAvoidingView,
-  useWindowDimensions, BackHandler, ToastAndroid,
+  useWindowDimensions, BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -176,24 +176,16 @@ export default function OnboardingScreen() {
     transitionStep(step - 1);
   }
 
-  const lastBackPressedRef = useRef(0);
-
   useEffect(() => {
+    // Onboarding owns only step-back navigation. When we're at step 0 we
+    // return false so the global ExitConfirmProvider takes over and shows
+    // the exit confirmation modal instead of exiting outright.
     const onBackPress = () => {
       if (step > 0) {
         handleBack();
         return true;
       }
-      const now = Date.now();
-      if (lastBackPressedRef.current && (now - lastBackPressedRef.current) < 2000) {
-        BackHandler.exitApp();
-        return true;
-      }
-      lastBackPressedRef.current = now;
-      if (Platform.OS === 'android') {
-        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
-      }
-      return true;
+      return false;
     };
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);

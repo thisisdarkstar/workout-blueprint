@@ -10,7 +10,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 import { getPhase, isRestDay, DAYS } from '../data/workoutData';
 import DayNavigator from '../components/DayNavigator';
 import ExerciseItem from '../components/ExerciseItem';
@@ -229,37 +229,60 @@ export default function WorkoutScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
-        <View style={[styles.statsRow, { marginBottom: SPACING.md }]}>
-          <View style={styles.iconContainer}>
-            <AppIcon size={48} color={phaseColor} />
-          </View>
-          <View style={styles.statsRowContent}>
-            <View style={styles.statBox}>
-              <Text style={[styles.statValue, { color: phaseColor }]}>{pct}%</Text>
-              <Text style={styles.statLabel}>Done</Text>
+        {/* Unified Modern Workout Hero Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroHeaderRow}>
+            <View style={styles.heroTitleArea}>
+              <Text style={styles.heroWorkoutTitle} numberOfLines={1}>
+                {isRest ? 'Rest & Recovery' : (workout?.title || 'Workout')}
+              </Text>
+              <Text style={styles.heroSubtitle}>
+                {workout?.progressionLabel
+                  ? `Week ${currentWeek} · ${workout.progressionLabel}`
+                  : `Week ${currentWeek} · ${DAYS[currentDay]}`}
+              </Text>
             </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{completedCount}/{totalCount}</Text>
-              <Text style={styles.statLabel}>Exercises</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={[styles.statValue, { color: THEME.orange }]}>{streak}</Text>
-              <Text style={styles.statLabel}>Streak 🔥</Text>
-            </View>
-          </View>
-        </View>
 
-        <View style={styles.progressTrack}>
-          <Animated.View style={[styles.progressFill, { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: phaseColor }]} />
-        </View>
+            {streak > 0 && (
+              <View style={styles.streakBadge}>
+                <Ionicons name="flame" size={13} color={THEME.orange} />
+                <Text style={styles.streakBadgeText}>{streak}d streak</Text>
+              </View>
+            )}
+          </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.workoutTitle}>{workout?.title || 'Workout'}</Text>
-          {!isRest && completedCount < totalCount && (
-            <TouchableOpacity style={styles.completeAllBtn} onPress={completeAll}>
-              <Ionicons name="checkmark-done" size={14} color={THEME.background} />
-              <Text style={styles.completeAllText}>All done</Text>
-            </TouchableOpacity>
+          {!isRest && totalCount > 0 && (
+            <View style={styles.heroProgressSection}>
+              <View style={styles.heroProgressTrack}>
+                <Animated.View
+                  style={[
+                    styles.heroProgressFill,
+                    {
+                      width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
+                      backgroundColor: phaseColor,
+                    },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.heroStatsRow}>
+                <Text style={styles.heroProgressLabel}>
+                  <Text style={{ color: phaseColor, fontWeight: '700' }}>{completedCount}</Text> of {totalCount} exercises ({pct}%)
+                </Text>
+
+                {completedCount < totalCount ? (
+                  <TouchableOpacity style={styles.completeAllChip} onPress={completeAll} activeOpacity={0.7}>
+                    <Ionicons name="checkmark-done" size={13} color={THEME.neon} />
+                    <Text style={styles.completeAllText}>All Done</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.allDoneBadge}>
+                    <Ionicons name="checkmark-circle" size={13} color={THEME.emerald} />
+                    <Text style={styles.allDoneText}>Complete</Text>
+                  </View>
+                )}
+              </View>
+            </View>
           )}
         </View>
 
@@ -393,7 +416,7 @@ export default function WorkoutScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   scroll: { flex: 1 },
-  scrollContent: { padding: SPACING.md },
+  scrollContent: { padding: SPACING.md, paddingBottom: 110 },
   scrollTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
 
   focusBanner: {
@@ -424,24 +447,105 @@ const styles = StyleSheet.create({
   },
   exitFocusText: { color: THEME.textSecondary, fontSize: 10 },
 
-  statsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
-  iconContainer: { paddingLeft: SPACING.xs },
-  statsRowContent: { flex: 1, flexDirection: 'row', gap: SPACING.sm },
-  statBox: {
-    flex: 1, backgroundColor: THEME.card, borderRadius: 10, padding: 12,
-    alignItems: 'center', borderWidth: 1, borderColor: THEME.border,
+  heroCard: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: THEME.cardBorder,
+    ...SHADOWS.sm,
   },
-  statValue: { color: THEME.text, fontSize: FONTS.xl, fontWeight: 'bold' },
-  statLabel: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 2 },
-  progressTrack: { height: 4, backgroundColor: THEME.border, borderRadius: 2, marginBottom: SPACING.md },
-  progressFill: { height: '100%', borderRadius: 2 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm },
-  workoutTitle: { color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', flex: 1 },
-  completeAllBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: THEME.neon, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
+  heroHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  completeAllText: { color: THEME.background, fontSize: FONTS.xs, fontWeight: 'bold' },
+  heroTitleArea: {
+    flex: 1,
+    paddingRight: SPACING.sm,
+  },
+  heroWorkoutTitle: {
+    color: THEME.text,
+    fontSize: FONTS.lg,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  heroSubtitle: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  streakBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: THEME.orange + '18',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: THEME.orange + '44',
+  },
+  streakBadgeText: {
+    color: THEME.orange,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  heroProgressSection: {
+    marginTop: SPACING.md,
+  },
+  heroProgressTrack: {
+    height: 5,
+    backgroundColor: THEME.surfaceHighlight,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  heroProgressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  heroStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  heroProgressLabel: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+  },
+  completeAllChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: THEME.neon + '16',
+    borderWidth: 1,
+    borderColor: THEME.neon + '44',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+  },
+  completeAllText: {
+    color: THEME.neon,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  allDoneBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: THEME.emerald + '16',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+  },
+  allDoneText: {
+    color: THEME.emerald,
+    fontSize: 11,
+    fontWeight: '700',
+  },
   restCard: {
     backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.lg,
     alignItems: 'center', marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border,

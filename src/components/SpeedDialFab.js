@@ -8,6 +8,7 @@ import {
   Animated,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { THEME, FONTS, SHADOWS } from '../constants/theme';
@@ -19,9 +20,9 @@ import { THEME, FONTS, SHADOWS } from '../constants/theme';
  * @param {Array} actions - Array of { id, icon, color, iconColor, label, onPress, badge, active }
  * @param {string} mainIcon - Name of icon when closed (default: 'add')
  * @param {string} mainColor - Background color of main FAB (default: THEME.neon)
- * @param {string} mainIconColor - Icon color (default: THEME.background)
+ * @param {string} mainIconColor - Icon color (default: '#ffffff')
  * @param {boolean} hasActiveIndicator - Show active dot on main FAB when collapsed
- * @param {number} bottom - Bottom offset (default: 20)
+ * @param {number} bottom - Bottom offset (default: 90 to hover above bottom navbar)
  * @param {number} right - Right offset (default: 20)
  */
 const SUB_FAB_SIZE = 46;
@@ -38,11 +39,18 @@ export default function SpeedDialFab({
   actions = [],
   mainIcon = 'add',
   mainColor = THEME.neon,
-  mainIconColor = THEME.background,
+  mainIconColor = '#ffffff',
   hasActiveIndicator = false,
-  bottom = 20,
+  bottom,
   right = 20,
 }) {
+  const insets = useSafeAreaInsets();
+  // Floating bottom tab bar has height 64 and sits at bottom: Math.max(insets.bottom, 12).
+  // Top edge of tab bar is Math.max(insets.bottom, 12) + 64.
+  // Setting default bottom to Math.max(insets.bottom, 12) + 86 gives a comfortable 22px breathing room above the navbar.
+  const effectiveBottom = bottom !== undefined
+    ? bottom
+    : Math.max(insets.bottom, 12) + 86;
   const [open, setOpen] = useState(false);
   const mainAnim = useRef(new Animated.Value(0)).current;
   const animsRef = useRef([]);
@@ -174,7 +182,7 @@ export default function SpeedDialFab({
 
       {/* FAB and expanded options container */}
       <View
-        style={[styles.container, { bottom, right }]}
+        style={[styles.container, { bottom: effectiveBottom, right }]}
         pointerEvents="box-none"
       >
         {/* Action items rendered in column flow */}

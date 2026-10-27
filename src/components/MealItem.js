@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: THEME.neon,
+    backgroundColor: THEME.emerald,
     borderRadius: 2,
   },
   consumedBar: {
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   allDoneBadge: {
-    color: THEME.neon,
+    color: THEME.emerald,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -325,15 +325,16 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 6,
-    borderWidth: 2,
-    borderColor: THEME.border,
+    borderWidth: 1.5,
+    borderColor: THEME.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
   },
   checkboxDone: {
-    backgroundColor: THEME.neon,
-    borderColor: THEME.neon,
+    backgroundColor: THEME.emerald,
+    borderColor: THEME.emerald,
   },
   itemContent: {
     flex: 1,

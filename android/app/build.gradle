@@ -140,7 +140,10 @@ android {
                 keyAlias 'workout-tracker-key'
                 keyPassword 'workouttracker'
             } else {
-                signingConfig signingConfigs.debug
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
             }
         }
     }

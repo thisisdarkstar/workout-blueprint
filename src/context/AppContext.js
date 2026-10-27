@@ -62,15 +62,17 @@ function applyWeekProgression(exercise, weekInPhase) {
     // Skip time-based reps like "20 sec", "1 min", "45s"
     const isTimeBased = /(sec|min|hr|hour)/i.test(trimmed) || /^\d+\s*[sm]$/i.test(trimmed);
     if (!isTimeBased) {
-      const range = trimmed.match(/^(\d+)\s*-\s*(\d+)$/);
+      const range = trimmed.match(/^(\d+)\s*-\s*(\d+)(\s*\/.*)?$/);
       if (range) {
         const lo = Math.max(1, parseInt(range[1], 10) + repBonus);
         const hi = Math.max(lo, parseInt(range[2], 10) + repBonus);
-        next.reps = `${lo}-${hi}`;
+        const suffix = range[3] || '';
+        next.reps = `${lo}-${hi}${suffix}`;
       } else {
-        const single = trimmed.match(/^(\d+)$/);
+        const single = trimmed.match(/^(\d+)(\s*\/.*)?$/);
         if (single) {
-          next.reps = String(Math.max(1, parseInt(single[1], 10) + repBonus));
+          const suffix = single[2] || '';
+          next.reps = `${Math.max(1, parseInt(single[1], 10) + repBonus)}${suffix}`;
         }
       }
     }
@@ -151,10 +153,20 @@ export function AppProvider({ children }) {
           setTotalWeeks(tw);
           setGoal(g);
 
-          const cp = await getCustomPlan();
-          setCustomPlan(cp);
-
+          let cp = await getCustomPlan();
           const prof = await getUserProfile();
+
+          // Auto-heal/migrate: if customPlan exists and its Phase 4 was generated under the buggy configuration
+          if (cp && prof) {
+            const ph3Exs = cp.workoutPlans?.[3] ? Object.values(cp.workoutPlans[3])[0]?.exercises?.filter(e => typeof e.sets === 'number') : null;
+            const ph4Exs = cp.workoutPlans?.[4] ? Object.values(cp.workoutPlans[4])[0]?.exercises?.filter(e => typeof e.sets === 'number') : null;
+            if (ph3Exs?.length && ph4Exs?.length && ph4Exs[0].sets < ph3Exs[0].sets) {
+              cp = generateFullPlan(prof);
+              await saveCustomPlan(cp);
+            }
+          }
+
+          setCustomPlan(cp);
           setUserProfile(prof);
 
           const wHistory = await getWeightHistory();
@@ -580,25 +592,24 @@ export function AppProvider({ children }) {
       }
       await importUserData(dataObj);
       const settings = await getAllSettings();
-      const complete = settings.onboarding_complete === '1';
-      setOnboardingComplete(complete);
-      if (complete) {
-        const start = settings.start_date;
-        setStartDate(start);
-        setWaterTarget(parseInt(settings.water_target || '12', 10));
-        setTotalWeeks(parseInt(settings.total_weeks || '16', 10));
-        setGoal(settings.goal || '');
-        const cp = await getCustomPlan();
-        setCustomPlan(cp);
-        const prof = await getUserProfile();
-        setUserProfile(prof);
-        await loadWeightData();
-        const { week, day } = calcCurrentWeekDay(start);
-        setCurrentWeek(week);
-        setCurrentDay(day);
-        await loadDayData(week, day);
-        await calcStreak();
-      }
+      // Ensure restoring a backup activates the app into main tabs
+      await setSetting('onboarding_complete', '1');
+      setOnboardingComplete(true);
+      const start = settings.start_date || new Date().toISOString().split('T')[0];
+      setStartDate(start);
+      setWaterTarget(parseInt(settings.water_target || '12', 10));
+      setTotalWeeks(parseInt(settings.total_weeks || '16', 10));
+      setGoal(settings.goal || '');
+      const cp = await getCustomPlan();
+      setCustomPlan(cp);
+      const prof = await getUserProfile();
+      setUserProfile(prof);
+      await loadWeightData();
+      const { week, day } = calcCurrentWeekDay(start);
+      setCurrentWeek(week);
+      setCurrentDay(day);
+      await loadDayData(week, day);
+      await calcStreak();
       return true;
     } catch (err) {
       console.error('restoreBackup error:', err);

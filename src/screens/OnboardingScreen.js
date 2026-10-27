@@ -23,15 +23,20 @@ import StepBiometrics from '../components/onboarding/StepBiometrics';
 import StepTraining from '../components/onboarding/StepTraining';
 import StepNutrition from '../components/onboarding/StepNutrition';
 import StepBlueprint from '../components/onboarding/StepBlueprint';
+import { RestoreBackupModal } from '../components/settings/BackupRestoreModal';
 
 const TOTAL_STEPS = 5;
 
 export default function OnboardingScreen() {
-  const { completeOnboarding } = useApp();
+  const { completeOnboarding, restoreBackup } = useApp();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
   const [step, setStep] = useState(0);
+
+  // Restore Modal State
+  const [restoreModalVisible, setRestoreModalVisible] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
 
   // Step 0: Start Date
   const [startDate, setStartDate] = useState(getTodayString());
@@ -218,6 +223,22 @@ export default function OnboardingScreen() {
     });
   }
 
+  async function handleRestore(data) {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Heavy);
+    setRestoreError('');
+    try {
+      const ok = await restoreBackup(data);
+      if (ok) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setRestoreModalVisible(false);
+      } else {
+        setRestoreError('Failed to restore backup data.');
+      }
+    } catch (err) {
+      setRestoreError(err?.message || 'Error restoring backup.');
+    }
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
@@ -235,6 +256,7 @@ export default function OnboardingScreen() {
             totalSteps={TOTAL_STEPS}
             accentColor={activeGoalConfig.color}
             onBack={handleBack}
+            onOpenRestore={() => setRestoreModalVisible(true)}
           />
 
           <Animated.View style={{ opacity: fadeAnim }}>
@@ -248,6 +270,7 @@ export default function OnboardingScreen() {
                   setStartDate(getTodayString());
                   setDateError('');
                 }}
+                onOpenRestore={() => setRestoreModalVisible(true)}
               />
             )}
 
@@ -333,6 +356,17 @@ export default function OnboardingScreen() {
           <View style={{ height: 40 }} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <RestoreBackupModal
+        visible={restoreModalVisible}
+        onClose={() => {
+          setRestoreModalVisible(false);
+          setRestoreError('');
+        }}
+        onRestore={handleRestore}
+        importError={restoreError}
+        setImportError={setRestoreError}
+      />
     </SafeAreaView>
   );
 }

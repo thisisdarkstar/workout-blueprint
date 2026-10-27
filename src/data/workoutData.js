@@ -1,8 +1,8 @@
 export const PHASES = {
-  1: { name: 'Phase 1', weeks: 'Weeks 1-4', color: '#00ff88', focus: 'Foundation + Fat Loss' },
-  2: { name: 'Phase 2', weeks: 'Weeks 5-8', color: '#ffaa00', focus: 'Work Capacity' },
-  3: { name: 'Phase 3', weeks: 'Weeks 9-12', color: '#ff3366', focus: 'Strength + Conditioning' },
-  4: { name: 'Phase 4', weeks: 'Weeks 13-16', color: '#00ccff', focus: 'Athletic Peak' },
+  1: { name: 'Phase 1', weeks: 'Weeks 1-4', color: '#38bdf8', focus: 'Foundation + Fat Loss' },
+  2: { name: 'Phase 2', weeks: 'Weeks 5-8', color: '#818cf8', focus: 'Work Capacity' },
+  3: { name: 'Phase 3', weeks: 'Weeks 9-12', color: '#f43f5e', focus: 'Strength + Conditioning' },
+  4: { name: 'Phase 4', weeks: 'Weeks 13-16', color: '#34d399', focus: 'Athletic Peak' },
 };
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

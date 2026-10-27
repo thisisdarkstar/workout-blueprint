@@ -16,6 +16,7 @@ export default function OnboardingProgressBar({
   totalSteps = 5,
   accentColor = THEME.neon,
   onBack,
+  onOpenRestore,
 }) {
   return (
     <View style={styles.container}>
@@ -34,7 +35,18 @@ export default function OnboardingProgressBar({
           </View>
           <Text style={styles.title}>Workout Blueprint</Text>
         </View>
-        <View style={styles.backPlaceholder} />
+        {step === 0 && onOpenRestore ? (
+          <TouchableOpacity
+            onPress={onOpenRestore}
+            style={styles.restoreHeaderBtn}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="cloud-download-outline" size={14} color={THEME.cyan} />
+            <Text style={styles.restoreHeaderText}>Restore</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.backPlaceholder} />
+        )}
       </View>
       <Text style={styles.subtitle}>Precision Intelligent Training & Nutrition System</Text>
 
@@ -85,6 +97,22 @@ const styles = StyleSheet.create({
   },
   backPlaceholder: {
     width: 36,
+  },
+  restoreHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+  },
+  restoreHeaderText: {
+    color: THEME.cyan,
+    fontSize: FONTS.xs,
+    fontWeight: '700',
   },
   headerCenter: {
     flexDirection: 'row',

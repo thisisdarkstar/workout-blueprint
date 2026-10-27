@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxDone: {
-    backgroundColor: THEME.neon,
-    borderColor: THEME.neon,
+    backgroundColor: THEME.emerald,
+    borderColor: THEME.emerald,
   },
   routineTitleArea: {
     flex: 1,
@@ -328,8 +328,8 @@ const styles = StyleSheet.create({
     borderColor: THEME.borderSubtle,
   },
   subItemRowDone: {
-    backgroundColor: THEME.neon + '0a',
-    borderColor: THEME.neon + '22',
+    backgroundColor: THEME.emerald + '0c',
+    borderColor: THEME.emerald + '26',
   },
   subItemCheckCircle: {
     width: 20,
@@ -343,8 +343,8 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.panel,
   },
   subItemCheckCircleDone: {
-    backgroundColor: THEME.neon,
-    borderColor: THEME.neon,
+    backgroundColor: THEME.emerald,
+    borderColor: THEME.emerald,
   },
   subItemIndexNumber: {
     color: THEME.textMuted,

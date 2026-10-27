@@ -7,12 +7,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING, RADII } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 import { getAllNotes } from '../database/db';
 import ConfirmModal from '../components/ConfirmModal';
 import RegeneratePlanModal from '../components/settings/RegeneratePlanModal';
 import { ExportBackupModal, RestoreBackupModal } from '../components/settings/BackupRestoreModal';
 import NotesHistoryModal from '../components/settings/NotesHistoryModal';
+import {
+  writeBackupToLocalStorage,
+  saveBackupToFolder,
+  shareBackupFile,
+} from '../utils/backupManager';
 import {
   EQUIPMENT_OPTIONS,
   SPLIT_OPTIONS,
@@ -46,9 +51,8 @@ export default function SettingsScreen({ navigation }) {
 
   // Backup & Restore Modals
   const [exportModalVisible, setExportModalVisible] = useState(false);
-  const [backupJsonText, setBackupJsonText] = useState('');
+  const [exportFileMeta, setExportFileMeta] = useState(null);
   const [importModalVisible, setImportModalVisible] = useState(false);
-  const [importJsonText, setImportJsonText] = useState('');
   const [importError, setImportError] = useState('');
 
   // Themed Info / Feedback Modal
@@ -111,50 +115,98 @@ export default function SettingsScreen({ navigation }) {
 
   async function handleExportBackup() {
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
-    const data = await exportBackup();
-    const jsonStr = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-    setBackupJsonText(jsonStr);
-    setExportModalVisible(true);
+    try {
+      const data = await exportBackup();
+      const meta = await writeBackupToLocalStorage(data);
+      setExportFileMeta(meta);
+      setExportModalVisible(true);
+    } catch (err) {
+      setInfoModal({
+        visible: true,
+        title: 'Export Failed',
+        subtitle: err?.message || 'Unable to generate backup file.',
+        icon: 'alert-circle',
+        color: THEME.rose,
+        type: 'warning',
+      });
+    }
   }
 
-  async function handleShareBackup() {
+  async function handleSaveToFolder() {
+    if (!exportFileMeta) return;
     triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
-    const textToShare = typeof backupJsonText === 'string' ? backupJsonText : JSON.stringify(backupJsonText, null, 2);
-
-    // 1. Immediately copy to system clipboard as a guaranteed offline backup
-    try {
-      Clipboard.setString(textToShare);
-    } catch (clipErr) {
-      console.warn('Clipboard set error:', clipErr);
+    const res = await saveBackupToFolder(exportFileMeta.fileName, exportFileMeta.jsonStr);
+    if (res.success) {
+      setExportModalVisible(false);
+      setInfoModal({
+        visible: true,
+        title: 'Backup Saved! 📁',
+        subtitle: `Saved ${exportFileMeta.fileName} to your chosen device folder.`,
+        icon: 'checkmark-circle',
+        color: THEME.neon,
+        type: 'success',
+      });
+    } else if (res.error) {
+      setInfoModal({
+        visible: true,
+        title: 'Save Failed',
+        subtitle: res.error,
+        icon: 'alert-circle',
+        color: THEME.rose,
+        type: 'warning',
+      });
     }
+  }
 
-    // 2. Dismiss modal so Android's system share dialog can obtain window focus
-    setExportModalVisible(false);
+  async function handleShareBackupFile() {
+    if (!exportFileMeta) return;
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      await shareBackupFile(exportFileMeta.fileUri, exportFileMeta.fileName);
+    } catch (err) {
+      console.warn('Share error:', err);
+    }
+  }
 
-    // 3. Launch system share sheet after modal window transition completes
-    setTimeout(async () => {
-      try {
-        await Share.share(
-          {
-            message: textToShare,
-            title: 'Workout Blueprint Database Backup',
-          },
-          {
-            dialogTitle: 'Export Workout Blueprint Backup',
-          }
-        );
-      } catch (e) {
-        console.warn('Share error:', e);
+  function handleCopyJsonClipboard() {
+    if (!exportFileMeta?.jsonStr) return;
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      Clipboard.setString(exportFileMeta.jsonStr);
+      setInfoModal({
+        visible: true,
+        title: 'Copied to Clipboard! 📋',
+        subtitle: 'Full backup JSON text has been copied to your clipboard.',
+        icon: 'copy-outline',
+        color: THEME.neon,
+        type: 'info',
+      });
+    } catch (e) {
+      console.warn('Clipboard copy error:', e);
+    }
+  }
+
+  async function handleRestoreData(parsedData) {
+    triggerHaptic(Haptics.ImpactFeedbackStyle.Heavy);
+    try {
+      const success = await restoreBackup(parsedData);
+      if (success) {
+        setImportModalVisible(false);
+        setImportError('');
         setInfoModal({
           visible: true,
-          title: 'Backup Copied! 📋',
-          subtitle: 'Your full database backup has been copied to your clipboard. You can paste and save it anywhere.',
-          icon: 'copy-outline',
-          color: THEME.cyan,
-          type: 'info',
+          title: 'Database Restored! 🎉',
+          subtitle: 'All workouts, logs, weights, and customized plans have been safely restored.',
+          icon: 'checkmark-done-circle',
+          color: THEME.neon,
+          type: 'success',
         });
+      } else {
+        setImportError('Failed to restore backup into database.');
       }
-    }, 280);
+    } catch (err) {
+      setImportError('Restore failed: ' + (err?.message || 'Database error.'));
+    }
   }
 
   async function handleShareApp() {
@@ -179,39 +231,6 @@ export default function SettingsScreen({ navigation }) {
     }
   }
 
-  async function handleImportBackup() {
-    const raw = importJsonText.trim();
-    if (!raw) {
-      setImportError('Please paste valid JSON backup data.');
-      return;
-    }
-    try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || !parsed.data) {
-        setImportError('Invalid backup structure. Missing "data" section.');
-        return;
-      }
-      const success = await restoreBackup(parsed);
-      if (success) {
-        setImportModalVisible(false);
-        setImportJsonText('');
-        setImportError('');
-        setInfoModal({
-          visible: true,
-          title: 'Backup Restored! 🎉',
-          subtitle: 'All workouts, logs, weights, and customized plans have been safely restored.',
-          icon: 'checkmark-done-circle',
-          color: THEME.neon,
-          type: 'success',
-        });
-      } else {
-        setImportError('Failed to restore backup into database.');
-      }
-    } catch (err) {
-      setImportError('Invalid JSON format: ' + (err?.message || 'Unable to parse.'));
-    }
-  }
-
   function handleReset() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setResetModalVisible(true);
@@ -227,7 +246,16 @@ export default function SettingsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation?.canGoBack?.()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate('Workout');
+            }
+          }}
+          style={styles.backBtn}
+        >
           <Ionicons name="chevron-back" size={24} color={THEME.neon} />
         </TouchableOpacity>
         <Text style={styles.screenTitle}>Settings & Program</Text>
@@ -414,18 +442,19 @@ export default function SettingsScreen({ navigation }) {
       <ExportBackupModal
         visible={exportModalVisible}
         onClose={() => setExportModalVisible(false)}
-        backupJsonText={backupJsonText}
-        onShare={handleShareBackup}
+        fileMeta={exportFileMeta}
+        onSaveToFolder={handleSaveToFolder}
+        onShareFile={handleShareBackupFile}
+        onCopyClipboard={handleCopyJsonClipboard}
       />
 
       {/* ── Import Backup Modal ────────────────────────────────────────── */}
       <RestoreBackupModal
         visible={importModalVisible}
         onClose={() => setImportModalVisible(false)}
-        importJsonText={importJsonText}
-        onChangeJsonText={t => { setImportJsonText(t); setImportError(''); }}
-        onRestore={handleImportBackup}
+        onRestore={handleRestoreData}
         importError={importError}
+        setImportError={setImportError}
       />
 
       {/* ── Notes History Modal ────────────────────────────────────────── */}
@@ -559,7 +588,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4, marginRight: 8 },
   screenTitle: { flex: 1, color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', textAlign: 'center' },
-  content: { padding: SPACING.md },
+  content: { padding: SPACING.md, paddingBottom: 110 },
   contentTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
   section: {
     backgroundColor: THEME.card,
@@ -567,7 +596,8 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
+    ...SHADOWS.sm,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -581,12 +611,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: THEME.neon,
+    backgroundColor: THEME.neon + '16',
+    borderWidth: 1,
+    borderColor: THEME.neon + '44',
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADII.sm,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
   },
-  editProfileBtnText: { color: THEME.background, fontSize: FONTS.xs, fontWeight: 'bold' },
+  editProfileBtnText: { color: THEME.neon, fontSize: FONTS.xs, fontWeight: 'bold' },
   waterRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
   waterInput: {
     width: 60,
@@ -598,11 +630,18 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
   },
   waterUnit: { color: THEME.textSecondary, fontSize: FONTS.sm, flex: 1 },
-  saveBtn: { backgroundColor: THEME.neon, paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADII.sm },
-  saveBtnText: { color: THEME.background, fontWeight: 'bold' },
+  saveBtn: {
+    backgroundColor: THEME.neon + '16',
+    borderWidth: 1,
+    borderColor: THEME.neon + '44',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: RADII.pill,
+  },
+  saveBtnText: { color: THEME.neon, fontWeight: 'bold' },
   hint: { color: THEME.textMuted, fontSize: FONTS.xs, lineHeight: 18 },
   actionBtn: {
     flexDirection: 'row',
@@ -612,7 +651,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: RADII.md,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
   },
   actionBtnText: { flex: 1, color: THEME.text, fontSize: FONTS.sm },
   dangerSection: { borderColor: THEME.accent + '44' },

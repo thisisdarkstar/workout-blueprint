@@ -11,6 +11,7 @@ import MealItem from '../components/MealItem';
 import WaterTracker from '../components/WaterTracker';
 import DailyNotes from '../components/DailyNotes';
 import SpeedDialFab from '../components/SpeedDialFab';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function DietScreen() {
   const {
@@ -186,46 +187,44 @@ export default function DietScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.title}>{dietPlan.label}</Text>
-            <Text style={styles.subtitle}>{completedItems}/{totalItems} meals completed</Text>
-          </View>
-          <View style={styles.pctBadge}>
-            <Text style={styles.pctText}>{pct}%</Text>
-          </View>
-        </View>
-
-        {/* Progress Bar */}
-        <View style={styles.progressTrack}>
-          <Animated.View style={[styles.progressFill, { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
-        </View>
-
-        {/* ── Live Nutrition & Macro Tracking Dashboard ────────────── */}
-        <View style={styles.trackerCard}>
-          <View style={styles.trackerHeader}>
-            <Text style={styles.trackerTitle}>Daily Nutrition & Macros</Text>
-            {userProfile && (
-              <Text style={styles.trackerGoalChip}>
-                {userProfile.goalTitle || userProfile.goal?.toUpperCase()}
+        {/* Modern Nutrition Hero Card */}
+        <View style={styles.nutritionCard}>
+          <View style={styles.nutritionHeader}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={styles.nutritionTitle}>{dietPlan.label}</Text>
+              <Text style={styles.nutritionSub}>
+                {completedItems} of {totalItems} meals completed ({pct}%)
               </Text>
+            </View>
+            {userProfile && (
+              <View style={styles.goalPill}>
+                <Text style={styles.goalPillText}>
+                  {userProfile.goalTitle || userProfile.goal?.toUpperCase()}
+                </Text>
+              </View>
             )}
           </View>
 
-          {/* Calories Progress */}
-          <View style={styles.macroTrackerRow}>
-            <View style={styles.macroLabelRow}>
-              <Text style={styles.macroName}>🔥 Calories</Text>
-              <Text style={styles.macroValues}>
-                <Text style={{ color: THEME.orange, fontWeight: '700' }}>{loggedCals}</Text> / {targetCals} kcal
-                <Text style={styles.remainingText}> ({calsRemaining > 0 ? `${calsRemaining} left` : 'Goal met!'})</Text>
-              </Text>
+          {/* Calories Section */}
+          <View style={styles.calorieSection}>
+            <View style={styles.calorieRow}>
+              <View style={styles.calorieLeft}>
+                <Ionicons name="flame" size={15} color={THEME.orange} />
+                <Text style={styles.calorieVal}>
+                  <Text style={{ color: THEME.orange, fontWeight: '800' }}>{loggedCals}</Text> / {targetCals} kcal
+                </Text>
+              </View>
+              <View style={styles.calorieRemainingPill}>
+                <Text style={styles.calorieRemainingText}>
+                  {calsRemaining > 0 ? `${calsRemaining} kcal left` : 'Goal met! 🔥'}
+                </Text>
+              </View>
             </View>
-            <View style={styles.macroTrack}>
+
+            <View style={styles.calorieTrack}>
               <Animated.View
                 style={[
-                  styles.macroFill,
+                  styles.calorieFill,
                   {
                     backgroundColor: THEME.orange,
                     width: animCal.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
@@ -235,92 +234,77 @@ export default function DietScreen() {
             </View>
           </View>
 
-          {/* Protein Progress */}
-          <View style={[styles.macroTrackerRow, { marginTop: 10 }]}>
-            <View style={styles.macroLabelRow}>
-              <Text style={styles.macroName}>🥩 Protein</Text>
-              <Text style={styles.macroValues}>
-                <Text style={{ color: THEME.cyan, fontWeight: '700' }}>{loggedPro}g</Text> / {targetPro}g
-                <Text style={styles.remainingText}> ({proRemaining > 0 ? `${proRemaining}g left` : 'Goal met!'})</Text>
-              </Text>
-            </View>
-            <View style={styles.macroTrack}>
-              <Animated.View
-                style={[
-                  styles.macroFill,
-                  {
-                    backgroundColor: THEME.cyan,
-                    width: animPro.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
-                  },
-                ]}
-              />
-            </View>
-          </View>
-
-          {/* Carbs & Fats Dual Grid */}
-          <View style={styles.dualMacroGrid}>
-            {/* Carbs */}
-            <View style={{ flex: 1 }}>
-              <View style={styles.macroLabelRow}>
-                <Text style={styles.macroName}>🌾 Carbs</Text>
-                <Text style={styles.macroValues}>
-                  <Text style={{ color: '#ffcc00', fontWeight: '700' }}>{loggedCarbs}g</Text> / {targetCarbs}g
-                </Text>
+          {/* 3 Macro Columns */}
+          <View style={styles.macroPillsRow}>
+            {/* Protein */}
+            <View style={styles.macroPillCard}>
+              <View style={styles.macroPillHeader}>
+                <Text style={styles.macroPillName}>Protein</Text>
+                <Text style={[styles.macroPillVal, { color: THEME.neon }]}>{loggedPro}/{targetPro}g</Text>
               </View>
-              <View style={styles.macroTrack}>
+              <View style={styles.macroPillTrack}>
                 <Animated.View
                   style={[
-                    styles.macroFill,
+                    styles.macroPillFill,
                     {
-                      backgroundColor: '#ffcc00',
+                      backgroundColor: THEME.neon,
+                      width: animPro.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Carbs */}
+            <View style={styles.macroPillCard}>
+              <View style={styles.macroPillHeader}>
+                <Text style={styles.macroPillName}>Carbs</Text>
+                <Text style={[styles.macroPillVal, { color: THEME.orange }]}>{loggedCarbs}/{targetCarbs}g</Text>
+              </View>
+              <View style={styles.macroPillTrack}>
+                <Animated.View
+                  style={[
+                    styles.macroPillFill,
+                    {
+                      backgroundColor: THEME.orange,
                       width: animCarb.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
                     },
                   ]}
                 />
               </View>
-              <Text style={styles.subRemainText}>{carbsRemaining > 0 ? `${carbsRemaining}g left` : 'Target reached'}</Text>
             </View>
 
             {/* Fats */}
-            <View style={{ flex: 1 }}>
-              <View style={styles.macroLabelRow}>
-                <Text style={styles.macroName}>🥑 Fats</Text>
-                <Text style={styles.macroValues}>
-                  <Text style={{ color: THEME.neon, fontWeight: '700' }}>{loggedFats}g</Text> / {targetFats}g
-                </Text>
+            <View style={styles.macroPillCard}>
+              <View style={styles.macroPillHeader}>
+                <Text style={styles.macroPillName}>Fats</Text>
+                <Text style={[styles.macroPillVal, { color: THEME.emerald }]}>{loggedFats}/{targetFats}g</Text>
               </View>
-              <View style={styles.macroTrack}>
+              <View style={styles.macroPillTrack}>
                 <Animated.View
                   style={[
-                    styles.macroFill,
+                    styles.macroPillFill,
                     {
-                      backgroundColor: THEME.neon,
+                      backgroundColor: THEME.emerald,
                       width: animFat.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
                     },
                   ]}
                 />
               </View>
-              <Text style={styles.subRemainText}>{fatsRemaining > 0 ? `${fatsRemaining}g left` : 'Target reached'}</Text>
             </View>
           </View>
-        </View>
 
-        {/* Targets Summary Grid */}
-        <View style={styles.targetsGrid}>
-          <TargetBox label="Calories" value={`${targets.calories?.min || 1800}-${targets.calories?.max || 2200}`} unit="kcal" color={THEME.orange} />
-          <TargetBox label="Protein" value={`${targets.protein?.min || 120}-${targets.protein?.max || 160}`} unit="g" color={THEME.cyan} />
-          <TargetBox label="Carbs" value={`${targetCarbs}`} unit="g" color="#ffcc00" />
-          <TargetBox label="Fats" value={`${targetFats}`} unit="g" color={THEME.neon} />
-        </View>
-
-        {/* Hydration quick status */}
-        <View style={styles.waterBar}>
-          <View style={styles.waterHeader}>
-            <Text style={styles.waterLabel}>💧 Daily Hydration: {waterGlasses}/{waterTarget} glasses</Text>
-            <Text style={styles.waterVol}>~{(waterGlasses * 0.25).toFixed(1)} / {(waterTarget * 0.25).toFixed(1)} L</Text>
-          </View>
-          <View style={styles.waterTrack}>
-            <View style={[styles.waterFill, { width: `${Math.min((waterGlasses / waterTarget) * 100, 100)}%` }]} />
+          {/* Hydration Bar */}
+          <View style={styles.waterRow}>
+            <View style={styles.waterRowLeft}>
+              <Ionicons name="water" size={13} color={THEME.cyan} />
+              <Text style={styles.waterRowLabel}>
+                {waterGlasses}/{waterTarget} glasses (~{(waterGlasses * 0.25).toFixed(1)}L)
+              </Text>
+            </View>
+            <View style={styles.waterSmallTrack}>
+              <View style={[styles.waterSmallFill, { width: `${Math.min((waterGlasses / waterTarget) * 100, 100)}%` }]} />
+            </View>
           </View>
         </View>
 
@@ -348,161 +332,158 @@ export default function DietScreen() {
   );
 }
 
-function TargetBox({ label, value, unit, color }) {
-  return (
-    <View style={[targetStyles.box, { borderTopColor: color }]}>
-      <Text
-        style={[targetStyles.valueUnit, { color }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {value} <Text style={targetStyles.unitText}>{unit}</Text>
-      </Text>
-      <Text style={targetStyles.label}>{label}</Text>
-    </View>
-  );
-}
-
-const targetStyles = StyleSheet.create({
-  box: {
-    flex: 1,
-    backgroundColor: THEME.card,
-    borderRadius: RADII.sm,
-    padding: 10,
-    alignItems: 'center',
-    borderTopWidth: 3,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  valueUnit: {
-    fontSize: FONTS.sm,
-    fontWeight: 'bold',
-  },
-  unitText: {
-    fontSize: 10,
-    fontWeight: 'normal',
-    color: THEME.textSecondary,
-  },
-  label: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-    marginTop: 2,
-  },
-});
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   scroll: { flex: 1 },
-  scrollContent: { padding: SPACING.md },
+  scrollContent: { padding: SPACING.md, paddingBottom: 110 },
   scrollTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  headerLeft: {},
-  title: { color: THEME.text, fontSize: FONTS.xl, fontWeight: 'bold' },
-  subtitle: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 2 },
-  pctBadge: {
-    backgroundColor: THEME.neon + '22',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: THEME.neon,
-  },
-  pctText: { color: THEME.neon, fontSize: FONTS.sm, fontWeight: 'bold' },
-  progressTrack: { height: 6, backgroundColor: THEME.border, borderRadius: 3, marginBottom: SPACING.md },
-  progressFill: { height: '100%', backgroundColor: THEME.neon, borderRadius: 3 },
-  trackerCard: {
+
+  nutritionCard: {
     backgroundColor: THEME.card,
     borderRadius: RADII.lg,
     padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: THEME.border,
-    ...SHADOWS.md,
+    borderColor: THEME.cardBorder,
+    ...SHADOWS.sm,
   },
-  trackerHeader: {
+  nutritionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    alignItems: 'flex-start',
+    marginBottom: SPACING.sm,
   },
-  trackerTitle: {
+  nutritionTitle: {
     color: THEME.text,
-    fontSize: FONTS.sm,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontSize: FONTS.lg,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
-  trackerGoalChip: {
-    backgroundColor: THEME.neon + '18',
-    color: THEME.neon,
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADII.sm,
+  nutritionSub: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+    marginTop: 2,
+  },
+  goalPill: {
+    backgroundColor: THEME.neon + '16',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.neon + '44',
   },
-  macroTrackerRow: {},
-  dualMacroGrid: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginTop: 10,
+  goalPillText: {
+    color: THEME.neon,
+    fontSize: 11,
+    fontWeight: '700',
   },
-  macroLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
+  calorieSection: {
+    marginTop: 6,
+    paddingVertical: 6,
   },
-  macroName: {
-    color: THEME.text,
-    fontSize: FONTS.xs,
-    fontWeight: '600',
-  },
-  macroValues: {
-    color: THEME.text,
-    fontSize: FONTS.xs,
-  },
-  remainingText: {
-    color: THEME.textMuted,
-    fontSize: 10,
-  },
-  subRemainText: {
-    color: THEME.textMuted,
-    fontSize: 10,
-    marginTop: 2,
-    textAlign: 'right',
-  },
-  macroTrack: {
-    height: 8,
-    backgroundColor: THEME.panel,
-    borderRadius: 4,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  macroFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  targetsGrid: { flexDirection: 'row', gap: 6, marginBottom: SPACING.md },
-  waterBar: {
-    backgroundColor: THEME.card,
-    borderRadius: RADII.md,
-    padding: 12,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  waterHeader: {
+  calorieRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
-  waterLabel: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '500' },
-  waterVol: { color: THEME.cyan, fontSize: FONTS.xs, fontWeight: 'bold' },
-  waterTrack: { height: 6, backgroundColor: THEME.border, borderRadius: 3 },
-  waterFill: { height: '100%', backgroundColor: '#4fc3f7', borderRadius: 3 },
+  calorieLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  calorieVal: {
+    color: THEME.text,
+    fontSize: FONTS.sm,
+  },
+  calorieRemainingPill: {
+    backgroundColor: THEME.orange + '14',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+  },
+  calorieRemainingText: {
+    color: THEME.orange,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  calorieTrack: {
+    height: 6,
+    backgroundColor: THEME.surfaceHighlight,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  calorieFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  macroPillsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  macroPillCard: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: RADII.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: THEME.borderSubtle,
+  },
+  macroPillHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  macroPillName: {
+    color: THEME.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  macroPillVal: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  macroPillTrack: {
+    height: 4,
+    backgroundColor: THEME.surfaceHighlight,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  macroPillFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  waterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: THEME.borderSubtle,
+  },
+  waterRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  waterRowLabel: {
+    color: THEME.textSecondary,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  waterSmallTrack: {
+    width: 70,
+    height: 5,
+    backgroundColor: THEME.surfaceHighlight,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  waterSmallFill: {
+    height: '100%',
+    backgroundColor: THEME.cyan,
+    borderRadius: 3,
+  },
 });

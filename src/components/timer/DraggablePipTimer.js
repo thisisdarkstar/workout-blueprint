@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity,
   Animated, PanResponder, useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { THEME, FONTS } from '../../constants/theme';
 
@@ -18,6 +19,8 @@ export default function DraggablePipTimer({
   onToggle,
   onClose,
 }) {
+  const insets = useSafeAreaInsets();
+  const bottomOffset = Math.max(insets.bottom, 12) + 86;
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const dimRef = useRef({ width: windowWidth, height: windowHeight });
   dimRef.current = { width: windowWidth, height: windowHeight };
@@ -77,6 +80,7 @@ export default function DraggablePipTimer({
       style={[
         styles.floatingBar,
         {
+          bottom: bottomOffset,
           transform: [
             { translateX: floatingPan.x },
             { translateY: floatingPan.y },

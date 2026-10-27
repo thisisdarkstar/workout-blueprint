@@ -24,7 +24,7 @@ export const GOALS = [
     title: 'Weight Loss & Shred',
     subtitle: 'Burn fat, tone up, and boost stamina',
     icon: 'flame',
-    color: '#ffaa00',
+    color: '#f59e0b',
     defaultTargetKg: 5,
     minTargetKg: 1,
     maxTargetKg: 30,
@@ -35,7 +35,7 @@ export const GOALS = [
     title: 'Build Lean Muscle',
     subtitle: 'Hypertrophy, strength, and athletic definition',
     icon: 'barbell',
-    color: '#00ff88',
+    color: '#10b981',
     defaultTargetKg: 3,
     minTargetKg: 1,
     maxTargetKg: 15,
@@ -46,7 +46,7 @@ export const GOALS = [
     title: 'Healthy Weight Gain',
     subtitle: 'Build size, energy, and robust strength',
     icon: 'trending-up',
-    color: '#00ccff',
+    color: '#38bdf8',
     defaultTargetKg: 5,
     minTargetKg: 1,
     maxTargetKg: 25,
@@ -57,7 +57,7 @@ export const GOALS = [
     title: 'Stamina & Athletic Conditioning',
     subtitle: 'Functional mobility, cardio capacity & speed',
     icon: 'flash',
-    color: '#ff3366',
+    color: '#f43f5e',
     defaultTargetKg: 2,
     minTargetKg: 0,
     maxTargetKg: 10,
@@ -401,11 +401,11 @@ export function generateDietPlan(profile) {
 
 // ── Workout Routine Generator ────────────────────────────────────────────────
 
-const PHASE_CONFIGS = {
-  1: { name: 'Phase 1: Foundation', weeks: 'Weeks 1-4', color: '#00ff88', focus: 'Form, Mobility & Muscular Endurance', repBonus: 2, setBonus: 0 },
-  2: { name: 'Phase 2: Work Capacity', weeks: 'Weeks 5-8', color: '#ffaa00', focus: 'Volume & Hypertrophy Accumulation', repBonus: 0, setBonus: 1 },
-  3: { name: 'Phase 3: Strength Overload', weeks: 'Weeks 9-12', color: '#ff3366', focus: 'Progressive Overload & Intensity', repBonus: -2, setBonus: 1 },
-  4: { name: 'Phase 4: Athletic Peak', weeks: 'Weeks 13-16', color: '#00ccff', focus: 'Speed, Power & Peak Conditioning', repBonus: 0, setBonus: 0 },
+export const PHASE_CONFIGS = {
+  1: { name: 'Phase 1: Foundation', weeks: 'Weeks 1-4', color: '#10b981', focus: 'Form, Mobility & Muscular Endurance', repBonus: 0, setBonus: 0 },
+  2: { name: 'Phase 2: Work Capacity', weeks: 'Weeks 5-8', color: '#f59e0b', focus: 'Volume & Hypertrophy Accumulation', repBonus: 1, setBonus: 1 },
+  3: { name: 'Phase 3: Strength Overload', weeks: 'Weeks 9-12', color: '#f43f5e', focus: 'Progressive Overload & Intensity', repBonus: 2, setBonus: 1 },
+  4: { name: 'Phase 4: Athletic Peak', weeks: 'Weeks 13-16', color: '#38bdf8', focus: 'Speed, Power & Peak Conditioning', repBonus: 3, setBonus: 2 },
 };
 
 /**
@@ -478,6 +478,28 @@ export function buildWeeklySchedule(splitType = 'ppl', daysPerWeek = 4) {
   return schedule;
 }
 
+function applyRepBonus(repsString, bonus) {
+  if (repsString === undefined || repsString === null || !bonus) return repsString;
+  const str = String(repsString).trim();
+  if (/(sec|min|hr|hour)/i.test(str) || /^\d+\s*[sm]$/i.test(str)) {
+    return repsString;
+  }
+  const range = str.match(/^(\d+)\s*-\s*(\d+)(\s*\/.*)?$/);
+  if (range) {
+    const lo = Math.max(1, parseInt(range[1], 10) + bonus);
+    const hi = Math.max(lo, parseInt(range[2], 10) + bonus);
+    const suffix = range[3] || '';
+    return `${lo}-${hi}${suffix}`;
+  }
+  const single = str.match(/^(\d+)(\s*\/.*)?$/);
+  if (single) {
+    const val = Math.max(1, parseInt(single[1], 10) + bonus);
+    const suffix = single[2] || '';
+    return `${val}${suffix}`;
+  }
+  return repsString;
+}
+
 /**
  * Filter and assemble specific exercise list for a workout slot
  */
@@ -500,10 +522,15 @@ function assembleExercises(targetMuscleGroups, equipment, phaseNumber, goal, exp
     chosen.forEach(item => {
       let sets = (item.defaultSets || 3) + phaseCfg.setBonus;
       if (experience === 'beginner' && sets > 3) sets = 3;
+      if (experience === 'intermediate' && sets > 5) sets = 5;
 
       let reps = item.defaultReps || '10';
-      if (goal === 'loss' && !reps.includes('sec')) reps = '12-15';
-      if (goal === 'gain' && !reps.includes('sec')) reps = '8-10';
+      const repsStr = String(reps);
+      if (goal === 'loss' && !repsStr.includes('sec')) reps = '12-15';
+      if (goal === 'gain' && !repsStr.includes('sec')) reps = '8-10';
+      if (goal === 'endurance' && !repsStr.includes('sec')) reps = '15-20';
+
+      reps = applyRepBonus(reps, phaseCfg.repBonus || 0);
 
       const entry = {
         id: item.id,
@@ -613,7 +640,7 @@ export function generateFullPlan(profile) {
     dietPlans,
     workoutPlans,
     weeklySchedule,
-    phases: BASE_PHASES,
+    phases: PHASE_CONFIGS,
     generatedAt: new Date().toISOString(),
   };
 }

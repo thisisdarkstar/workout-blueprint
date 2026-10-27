@@ -8,46 +8,75 @@ export default function StepDate({
   onChangeStartDate,
   dateError,
   onSetToday,
+  onOpenRestore,
 }) {
   return (
-    <View style={styles.card}>
-      <View style={styles.stepBadge}>
-        <Ionicons name="calendar" size={16} color={THEME.neon} />
-        <Text style={styles.stepBadgeText}>Timeline Setup</Text>
-      </View>
-      <Text style={styles.cardTitle}>When are you starting?</Text>
-      <Text style={styles.cardSub}>
-        We align your 16-week progression, weekly cycles, and streaks from this day forward.
-      </Text>
-
-      <Text style={styles.label}>Start Date (YYYY-MM-DD)</Text>
-      <View style={styles.dateInputRow}>
-        <TextInput
-          style={[styles.input, { flex: 1 }, dateError ? styles.inputError : null]}
-          value={startDate}
-          onChangeText={onChangeStartDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={THEME.textMuted}
-          keyboardType="numeric"
-          maxLength={10}
-        />
-        <TouchableOpacity
-          style={styles.todayBtn}
-          onPress={onSetToday}
-          activeOpacity={0.75}
-        >
-          <Ionicons name="flash-outline" size={16} color={THEME.neon} />
-          <Text style={styles.todayBtnText}>Today</Text>
-        </TouchableOpacity>
-      </View>
-      {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
-
-      <View style={styles.infoBanner}>
-        <Ionicons name="information-circle-outline" size={18} color={THEME.cyan} />
-        <Text style={styles.infoBannerText}>
-          Selecting today sets you at Week 1, Day 1 right now. You can adjust this anytime in Settings.
+    <View>
+      <View style={styles.card}>
+        <View style={styles.stepBadge}>
+          <Ionicons name="calendar" size={16} color={THEME.neon} />
+          <Text style={styles.stepBadgeText}>Timeline Setup</Text>
+        </View>
+        <Text style={styles.cardTitle}>When are you starting?</Text>
+        <Text style={styles.cardSub}>
+          We align your 16-week progression, weekly cycles, and streaks from this day forward.
         </Text>
+
+        <Text style={styles.label}>Start Date (YYYY-MM-DD)</Text>
+        <View style={styles.dateInputRow}>
+          <TextInput
+            style={[styles.input, { flex: 1 }, dateError ? styles.inputError : null]}
+            value={startDate}
+            onChangeText={onChangeStartDate}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={THEME.textMuted}
+            keyboardType="numeric"
+            maxLength={10}
+          />
+          <TouchableOpacity
+            style={styles.todayBtn}
+            onPress={onSetToday}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="flash-outline" size={16} color={THEME.neon} />
+            <Text style={styles.todayBtnText}>Today</Text>
+          </TouchableOpacity>
+        </View>
+        {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
+
+        <View style={styles.infoBanner}>
+          <Ionicons name="information-circle-outline" size={18} color={THEME.cyan} />
+          <Text style={styles.infoBannerText}>
+            Selecting today sets you at Week 1, Day 1 right now. You can adjust this anytime in Settings.
+          </Text>
+        </View>
       </View>
+
+      {/* Restore Backup Card Option */}
+      {onOpenRestore && (
+        <View style={styles.restoreCard}>
+          <View style={styles.restoreHeaderRow}>
+            <View style={styles.restoreIconBox}>
+              <Ionicons name="cloud-download" size={20} color={THEME.cyan} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.restoreCardTitle}>Have an Existing Backup?</Text>
+              <Text style={styles.restoreCardSub}>
+                Import a previously saved .json backup file to resume all your workouts, weight logs, and custom plans.
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.restoreBtn}
+            onPress={onOpenRestore}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="folder-open-outline" size={17} color={THEME.background} />
+            <Text style={styles.restoreBtnText}>Import Backup (.json)</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }
@@ -154,5 +183,55 @@ const styles = StyleSheet.create({
     fontSize: FONTS.xs,
     flex: 1,
     lineHeight: 16,
+  },
+  restoreCard: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.25)',
+    ...SHADOWS.sm,
+  },
+  restoreHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: SPACING.md,
+  },
+  restoreIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.25)',
+  },
+  restoreCardTitle: {
+    color: THEME.text,
+    fontSize: FONTS.md,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  restoreCardSub: {
+    color: THEME.textSecondary,
+    fontSize: FONTS.xs,
+    lineHeight: 18,
+  },
+  restoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: THEME.cyan,
+    borderRadius: RADII.md,
+    paddingVertical: 12,
+    ...SHADOWS.sm,
+  },
+  restoreBtnText: {
+    color: THEME.background,
+    fontSize: FONTS.sm,
+    fontWeight: '800',
   },
 });

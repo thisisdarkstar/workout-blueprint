@@ -24,42 +24,24 @@ import StatsScreen from './src/screens/StatsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import PlanEditorScreen from './src/screens/PlanEditorScreen';
 
+import FloatingTabBar from './src/components/navigation/FloatingTabBar';
+
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function MainTabs() {
-  const insets = useSafeAreaInsets();
-  const tabBarHeight = 60 + insets.bottom;
-
   return (
     <Tab.Navigator
       backBehavior="none"
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          const icons = {
-            Workout: focused ? 'barbell' : 'barbell-outline',
-            Diet: focused ? 'restaurant' : 'restaurant-outline',
-            Stats: focused ? 'bar-chart' : 'bar-chart-outline',
-          };
-          return <Ionicons name={icons[route.name]} size={size} color={color} />;
-        },
-        tabBarActiveTintColor: THEME.neon,
-        tabBarInactiveTintColor: THEME.textSecondary,
-        tabBarStyle: {
-          backgroundColor: THEME.panel,
-          borderTopColor: THEME.border,
-          borderTopWidth: 1,
-          height: tabBarHeight,
-          paddingBottom: insets.bottom || 8,
-          paddingTop: 8,
-        },
-        tabBarLabelStyle: { fontSize: 11 },
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{
         headerShown: false,
-      })}
+      }}
     >
       <Tab.Screen name="Workout" component={WorkoutScreen} />
       <Tab.Screen name="Diet" component={DietScreen} />
       <Tab.Screen name="Stats" component={StatsScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }

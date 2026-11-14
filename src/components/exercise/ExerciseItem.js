@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Animated,
-  LayoutAnimation, Platform, UIManager, ScrollView,
+  LayoutAnimation, Platform, UIManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -401,11 +401,23 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                   <Text style={[styles.name, isCompleted && styles.nameDone]} numberOfLines={2}>
                     {exTitle}
                   </Text>
-                  {exDetail && (
-                    <Text style={[styles.nameDetail, isCompleted && styles.nameDetailDone]} numberOfLines={3}>
-                      {exDetail}
-                    </Text>
-                  )}
+                  <View style={styles.metaRow}>
+                    {hasSets && (
+                      <Text style={[styles.metaText, isCompleted && styles.metaTextDone]}>
+                        {targetSetsCount} sets × {exercise.reps} reps
+                      </Text>
+                    )}
+                    {hasDuration && (
+                      <Text style={[styles.metaText, { color: THEME.cyan }]}>
+                        ⏱ {exerciseDuration}
+                      </Text>
+                    )}
+                    {hasNote && (
+                      <Text style={[styles.metaText, { color: THEME.orange }]} numberOfLines={1}>
+                        · 📝 {logNote}
+                      </Text>
+                    )}
+                  </View>
                 </View>
               </TouchableOpacity>
 
@@ -416,7 +428,7 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                     onPress={() => onTimer(exerciseDuration)}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
-                    <Ionicons name="timer-outline" size={18} color={THEME.cyan} />
+                    <Ionicons name="timer-outline" size={17} color={THEME.cyan} />
                   </TouchableOpacity>
                 )}
                 {hasSets && !isWarmCool && (
@@ -425,7 +437,7 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                     onPress={toggleSetTable}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
-                    <Ionicons name="barbell-outline" size={18} color={showSetTable ? THEME.neon : THEME.textSecondary} />
+                    <Ionicons name="barbell-outline" size={17} color={showSetTable ? THEME.emerald : THEME.textSecondary} />
                   </TouchableOpacity>
                 )}
                 {alternatives.length > 0 && !isWarmCool && (
@@ -434,18 +446,18 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                     onPress={() => setShowSwapModal(true)}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
-                    <Ionicons name="swap-horizontal" size={18} color={THEME.cyan} />
+                    <Ionicons name="swap-horizontal" size={17} color={THEME.cyan} />
                   </TouchableOpacity>
                 )}
                 {!isWarmCool && (
                   <TouchableOpacity
-                    style={[styles.actionBtn, hasNote && styles.actionBtnActive]}
+                    style={[styles.actionBtn, hasNote && styles.actionBtnActiveNote]}
                     onPress={() => { setNoteText(logNote); setShowLog(true); }}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
                     <Ionicons
                       name={hasNote ? 'pencil' : 'pencil-outline'}
-                      size={18}
+                      size={17}
                       color={hasNote ? THEME.orange : THEME.textSecondary}
                     />
                   </TouchableOpacity>
@@ -453,40 +465,9 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
               </View>
             </View>
 
-            {(hasDuration || hasSets || hasNote) && (
-              <View style={styles.tags}>
-                {hasDuration && (
-                  <View style={styles.tag}>
-                    <Ionicons name="time-outline" size={12} color={THEME.cyan} />
-                    <Text style={[styles.tagText, { color: THEME.cyan }]}>{exerciseDuration}</Text>
-                  </View>
-                )}
-                {hasSets && (
-                  <View style={styles.tag}>
-                    <Ionicons name="repeat-outline" size={12} color={THEME.orange} />
-                    <Text style={[styles.tagText, { color: THEME.orange }]}>
-                      {targetSetsCount} × {exercise.reps}
-                    </Text>
-                  </View>
-                )}
-                {hasNote && (
-                  <View style={styles.tag}>
-                    <Ionicons name="document-text" size={12} color={THEME.orange} />
-                    <Text style={[styles.tagText, { color: THEME.orange }]} numberOfLines={1}>
-                      {logNote}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
             {hasSets && (
-              <View style={styles.setChipsContainer}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.setChipsScroll}
-                >
+              <View style={styles.trackerRow}>
+                <View style={styles.setChipsRow}>
                   {Array.from({ length: targetSetsCount }).map((_, setIdx) => {
                     const setLog = loggedSets.find(s => s.set_index === setIdx);
                     const isSetDone = setLog ? setLog.completed === 1 : (setIdx < effectiveSetsDone);
@@ -501,41 +482,43 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                         activeOpacity={0.7}
                       >
                         <Text style={[styles.setChipText, isSetDone && styles.setChipTextDone]}>
-                          {setIdx + 1}: {exercise.reps || '10'} {isSetDone ? '✓' : ''}
+                          {isSetDone ? `${setIdx + 1} ✓` : `${setIdx + 1}`}
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
+                </View>
 
-                  {onTimer && (
-                    <TouchableOpacity
-                      style={styles.restTimerChip}
-                      onPress={() => {
-                        Haptics.selectionAsync();
-                        onTimer('60 sec');
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="timer-outline" size={12} color={THEME.orange} />
-                      <Text style={styles.restTimerChipText}>60s</Text>
-                    </TouchableOpacity>
-                  )}
-
+                {onTimer && (
                   <TouchableOpacity
-                    style={[styles.tableToggleChip, showSetTable && styles.tableToggleChipActive]}
-                    onPress={toggleSetTable}
+                    style={styles.restTimerBtn}
+                    onPress={() => {
+                      Haptics.selectionAsync();
+                      onTimer('60 sec');
+                    }}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     activeOpacity={0.7}
                   >
-                    <Ionicons
-                      name="barbell-outline"
-                      size={12}
-                      color={showSetTable ? THEME.neon : THEME.textMuted}
-                    />
-                    <Text style={[styles.tableToggleChipText, showSetTable && { color: THEME.neon }]}>
-                      {showSetTable ? 'Hide' : 'Log kg'}
-                    </Text>
+                    <Ionicons name="timer-outline" size={13} color={THEME.orange} />
+                    <Text style={styles.restTimerBtnText}>60s</Text>
                   </TouchableOpacity>
-                </ScrollView>
+                )}
+              </View>
+            )}
+
+            {hasDuration && onTimer && !hasSets && !isWarmCool && (
+              <View style={styles.trackerRow}>
+                <TouchableOpacity
+                  style={styles.durationBtn}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onTimer(exerciseDuration);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="timer-outline" size={13} color={THEME.cyan} />
+                  <Text style={styles.durationBtnText}>Start {exerciseDuration} Timer</Text>
+                </TouchableOpacity>
               </View>
             )}
           </View>
@@ -653,93 +636,89 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
     textDecorationLine: 'line-through',
   },
-  tags: {
+  metaRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 6,
-    marginTop: 6,
+    marginTop: 3,
+  },
+  metaText: {
+    fontSize: 12,
+    color: THEME.textSecondary,
+    fontWeight: '500',
+  },
+  metaTextDone: {
+    color: THEME.textMuted,
+    textDecorationLine: 'line-through',
+  },
+  trackerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
     marginLeft: 36,
   },
-  tag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: THEME.surfaceSubtle,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: THEME.borderSubtle,
-  },
-  tagText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  setChipsContainer: {
-    marginTop: 10,
-    paddingLeft: 36,
-  },
-  setChipsScroll: {
+  setChipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexWrap: 'wrap',
   },
   setChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    minWidth: 42,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   setChipDone: {
-    backgroundColor: THEME.emerald + '1c',
-    borderColor: THEME.emerald + '66',
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderColor: 'rgba(16, 185, 129, 0.45)',
   },
   setChipText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     color: THEME.textSecondary,
   },
   setChipTextDone: {
     color: THEME.emerald,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  restTimerChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    backgroundColor: THEME.orange + '14',
-    borderWidth: 1,
-    borderColor: THEME.orange + '33',
-  },
-  restTimerChipText: {
-    color: THEME.orange,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  tableToggleChip: {
+  restTimerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: RADII.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: THEME.orange + '14',
     borderWidth: 1,
-    borderColor: THEME.cardBorder,
+    borderColor: THEME.orange + '44',
   },
-  tableToggleChipActive: {
-    backgroundColor: THEME.neon + '16',
-    borderColor: THEME.neon + '44',
+  restTimerBtnText: {
+    color: THEME.orange,
+    fontSize: 11.5,
+    fontWeight: '700',
   },
-  tableToggleChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: THEME.textMuted,
+  durationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: THEME.cyan + '14',
+    borderWidth: 1,
+    borderColor: THEME.cyan + '44',
+  },
+  durationBtnText: {
+    color: THEME.cyan,
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   actions: {
     flexDirection: 'row',
@@ -757,6 +736,10 @@ const styles = StyleSheet.create({
     borderColor: THEME.cardBorder,
   },
   actionBtnActive: {
+    borderColor: THEME.emerald,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+  },
+  actionBtnActiveNote: {
     borderColor: THEME.orange,
     backgroundColor: THEME.orange + '14',
   },

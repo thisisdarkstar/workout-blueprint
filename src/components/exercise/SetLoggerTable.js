@@ -14,8 +14,20 @@ export default function SetLoggerTable({
   exercise,
   onTimer,
 }) {
+  const overloadTip = exercise?.overloadTip || (prevSessionSets.length > 0
+    ? 'Overload: Aim for +1 rep or +2.5kg vs previous session'
+    : 'Baseline: Calibrate weight at RPE 7 with clean form');
+
   return (
     <View style={styles.setTableCard}>
+      {/* Overload Guidance Banner */}
+      <View style={styles.guidanceBanner}>
+        <Ionicons name="trending-up-outline" size={13} color={THEME.primary} />
+        <Text style={styles.guidanceText} numberOfLines={1}>
+          {overloadTip}
+        </Text>
+      </View>
+
       <View style={styles.setTableHeader}>
         <Text style={styles.setColSet}>SET</Text>
         <Text style={styles.setColPrev}>PREV</Text>
@@ -33,7 +45,7 @@ export default function SetLoggerTable({
         return (
           <View key={setIdx} style={[styles.setTableRow, isSetDone && styles.setTableRowDone]}>
             <View style={styles.setColSet}>
-              <Text style={[styles.setNumText, isSetDone && { color: THEME.neon }]}>{setIdx + 1}</Text>
+              <Text style={[styles.setNumText, isSetDone && { color: THEME.primary }]}>{setIdx + 1}</Text>
             </View>
 
             <View style={styles.setColPrev}>
@@ -77,8 +89,8 @@ export default function SetLoggerTable({
               >
                 <Ionicons
                   name="checkmark"
-                  size={15}
-                  color={isSetDone ? THEME.background : THEME.textMuted}
+                  size={13}
+                  color={isSetDone ? '#090a0f' : THEME.textMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -106,7 +118,7 @@ export default function SetLoggerTable({
                 }}
                 activeOpacity={0.7}
               >
-                <Ionicons name="timer-outline" size={11} color={THEME.cyan} />
+                <Ionicons name="timer-outline" size={11} color={THEME.primary} />
                 <Text style={styles.tableRestPillText}>{preset.label}</Text>
               </TouchableOpacity>
             ))}
@@ -124,48 +136,62 @@ const styles = StyleSheet.create({
     borderRadius: RADII.md,
     backgroundColor: THEME.panel,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
     padding: 10,
     overflow: 'hidden',
+  },
+  guidanceBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: THEME.primary + '10',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: RADII.sm,
+    marginBottom: 8,
+  },
+  guidanceText: {
+    color: THEME.primary,
+    fontSize: 10.5,
+    fontWeight: '600',
+    flex: 1,
   },
   setTableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingBottom: 6,
     borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
+    borderBottomColor: THEME.borderSubtle,
     marginBottom: 4,
   },
   setColSet: {
     width: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    color: THEME.textSecondary,
+    color: THEME.textMuted,
     fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
   },
   setColPrev: {
     flex: 1.2,
-    color: THEME.textSecondary,
+    color: THEME.textMuted,
     fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
   },
   setColInput: {
-    flex: 1.1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: THEME.textSecondary,
+    flex: 1,
+    color: THEME.textMuted,
     fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
   },
   setColCheck: {
-    width: 44,
+    width: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    color: THEME.textSecondary,
+    color: THEME.textMuted,
     fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
@@ -173,53 +199,53 @@ const styles = StyleSheet.create({
   setTableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: RADII.sm,
-    marginVertical: 1,
   },
   setTableRowDone: {
-    backgroundColor: THEME.neon + '0d',
+    backgroundColor: THEME.surfaceSubtle,
   },
   setNumText: {
-    color: THEME.text,
-    fontSize: FONTS.sm,
+    color: THEME.textSecondary,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
   },
   setPrevText: {
-    color: THEME.textSecondary,
+    color: THEME.textMuted,
     fontSize: 11,
     textAlign: 'center',
+    fontWeight: '500',
   },
   setNumberInput: {
-    backgroundColor: THEME.surface,
+    height: 32,
+    borderRadius: 6,
+    backgroundColor: THEME.surfaceHighlight,
     borderWidth: 1,
-    borderColor: THEME.border,
-    borderRadius: RADII.sm,
+    borderColor: THEME.borderSubtle,
     color: THEME.text,
-    fontSize: FONTS.sm,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: 4,
-    width: '85%',
+    marginHorizontal: 3,
+    paddingVertical: 0,
   },
   setNumberInputDone: {
-    borderColor: THEME.neon + '44',
+    backgroundColor: THEME.surfaceSubtle,
+    color: THEME.emerald,
   },
   setCheckCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: THEME.border,
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1.2,
+    borderColor: THEME.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.surface,
   },
   setCheckCircleDone: {
-    backgroundColor: THEME.neon,
-    borderColor: THEME.neon,
+    backgroundColor: THEME.emerald,
+    borderColor: THEME.emerald,
   },
   tableFooter: {
     flexDirection: 'row',
@@ -228,32 +254,30 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.borderSubtle,
   },
   tableFooterText: {
-    color: THEME.textSecondary,
+    color: THEME.textMuted,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   restPillGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   tableRestPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    backgroundColor: THEME.surfaceHighlight,
     paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: THEME.surface,
-    borderWidth: 1,
-    borderColor: THEME.border,
+    borderRadius: RADII.sm,
   },
   tableRestPillText: {
-    color: THEME.cyan,
+    color: THEME.textSecondary,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

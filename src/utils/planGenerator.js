@@ -13,6 +13,14 @@
  * - Training Frequency: 3 | 4 | 5 | 6 days per week
  * - Workout Split: 'full_body' | 'upper_lower' | 'ppl' | 'boxing_conditioning'
  * - Dietary Preference: 'balanced' | 'high_protein' | 'vegetarian' | 'vegan' | 'keto'
+ *
+ * Exact User Dietary Formula & 2:1 Periodization:
+ * - Deficit Daily Calories: body weight (62kg) * 24.1935 = 1500 kcal
+ * - Daily Protein: body weight (62kg) * 1.5 = 93g
+ * - Daily Fat: body weight (62kg) * 0.7 = 43.4g
+ * - Daily Fiber: calories / 1000 * 14 = 21g
+ * - Daily Carbs: (calories - (protein * 4 + fat * 9)) / 4 = 184.3g
+ * - 2:1 Diet Periodization: 2 weeks deficit + 1 week maintenance refeed
  */
 
 import { PHASES as BASE_PHASES } from '../data/workoutData.js';
@@ -54,7 +62,7 @@ export const GOALS = [
   },
   {
     id: 'endurance',
-    title: 'Stamina & Athletic Conditioning',
+    title: 'Stamina & Conditioning',
     subtitle: 'Functional mobility, cardio capacity & speed',
     icon: 'flash',
     color: '#f43f5e',
@@ -110,7 +118,7 @@ export const DIET_PREFERENCES = [
 // ── BMR & TDEE Calculations ──────────────────────────────────────────────────
 
 export function calculateBMR(gender, weightKg, heightCm, ageYears) {
-  const w = parseFloat(weightKg) || 70;
+  const w = parseFloat(weightKg) || 62;
   const h = parseFloat(heightCm) || 175;
   const a = parseInt(ageYears) || 25;
 
@@ -126,71 +134,189 @@ export function calculateTDEE(bmr, activityLevelId = 'moderate') {
 }
 
 export function calculateBMI(weightKg, heightCm) {
-  const w = parseFloat(weightKg) || 70;
+  const w = parseFloat(weightKg) || 62;
   const hM = (parseFloat(heightCm) || 175) / 100;
-  if (hM <= 0) return { bmi: 22, label: 'Normal', color: '#00ff88' };
+  if (hM <= 0) return { bmi: 20.2, label: 'Normal', color: '#10b981' };
   const bmi = parseFloat((w / (hM * hM)).toFixed(1));
   let label = 'Normal';
-  let color = '#00ff88';
-  if (bmi < 18.5) { label = 'Underweight'; color = '#00ccff'; }
-  else if (bmi >= 25 && bmi < 30) { label = 'Overweight'; color = '#ffaa00'; }
-  else if (bmi >= 30) { label = 'Obese'; color = '#ff3366'; }
+  let color = '#10b981';
+  if (bmi < 18.5) { label = 'Underweight'; color = '#38bdf8'; }
+  else if (bmi >= 25 && bmi < 30) { label = 'Overweight'; color = '#f59e0b'; }
+  else if (bmi >= 30) { label = 'Obese'; color = '#f43f5e'; }
   return { bmi, label, color };
 }
 
-export function calculateTargets(profile) {
+// ── 2:1 Diet Periodization Helper ───────────────────────────────────────────
+
+/**
+ * 2:1 Diet Periodization (MATADOR Protocol):
+ * 2 weeks in deficit + 1 week at maintenance refeed.
+ * Cycles continuously across 16 weeks:
+ * Weeks 1, 2: Deficit (Cycle 1)
+ * Week 3: Maintenance Refeed (Cycle 1)
+ * Weeks 4, 5: Deficit (Cycle 2)
+ * Week 6: Maintenance Refeed (Cycle 2)
+ * Weeks 7, 8: Deficit (Cycle 3)
+ * Week 9: Maintenance Refeed (Cycle 3)
+ * Weeks 10, 11: Deficit (Cycle 4)
+ * Week 12: Maintenance Refeed (Cycle 4)
+ * Weeks 13, 14: Deficit (Cycle 5)
+ * Week 15: Maintenance Refeed (Cycle 5)
+ * Week 16: Deficit (Final Polish)
+ */
+export function getDietPeriodization(week = 1, goal = 'loss') {
+  if (goal === 'loss') {
+    const cycleWeek = ((week - 1) % 3) + 1; // 1, 2, or 3
+    const isMaintenance = cycleWeek === 3;
+    const cycleNumber = Math.floor((week - 1) / 3) + 1;
+
+    return {
+      week,
+      cycleNumber,
+      cycleWeek,
+      isMaintenance,
+      phaseName: isMaintenance ? 'Maintenance Week' : `Deficit Week ${cycleWeek} of 2`,
+      shortTag: isMaintenance ? 'Maintenance Refeed' : `Deficit Wk ${cycleWeek}/2`,
+      tagColor: isMaintenance ? '#818cf8' : '#f59e0b',
+      objective: isMaintenance
+        ? 'Energy & Metabolic Reset: +90g complex carbs to refill glycogen, elevate thyroid/leptin, and fuel peak training.'
+        : 'Caloric Deficit: Fat loss active while hitting high protein to protect lean muscle mass.',
+    };
+  } else if (goal === 'muscle') {
+    const weekInPhase = ((week - 1) % 4) + 1;
+    const isDeload = weekInPhase === 4;
+    return {
+      week,
+      cycleNumber: Math.floor((week - 1) / 4) + 1,
+      cycleWeek: weekInPhase,
+      isMaintenance: isDeload,
+      phaseName: isDeload ? 'Deload & Recovery Week' : `Hypertrophy Surplus Wk ${weekInPhase}`,
+      shortTag: isDeload ? 'Deload Recov' : `Hypertrophy Wk ${weekInPhase}`,
+      tagColor: isDeload ? '#818cf8' : '#10b981',
+      objective: isDeload
+        ? 'Active Deload & Recovery: Moderate intake to dissipate CNS fatigue and prepare for next mesocycle.'
+        : 'Lean Hypertrophy Surplus: High protein and clean surplus fueling muscular repair and progressive overload.',
+    };
+  } else if (goal === 'gain') {
+    const weekInPhase = ((week - 1) % 4) + 1;
+    const isDeload = weekInPhase === 4;
+    return {
+      week,
+      cycleNumber: Math.floor((week - 1) / 4) + 1,
+      cycleWeek: weekInPhase,
+      isMaintenance: isDeload,
+      phaseName: isDeload ? 'Recovery Week' : `Mass Surplus Wk ${weekInPhase}`,
+      shortTag: isDeload ? 'Mass Recovery' : `Mass Gain Wk ${weekInPhase}`,
+      tagColor: isDeload ? '#818cf8' : '#38bdf8',
+      objective: isDeload
+        ? 'Recovery: Maintenance calories to solidify new tissue gains.'
+        : 'Anabolic Mass Building: Sustained clean caloric surplus to build raw muscle tissue and dense strength.',
+    };
+  } else {
+    // endurance
+    const weekInPhase = ((week - 1) % 4) + 1;
+    const isDeload = weekInPhase === 4;
+    return {
+      week,
+      cycleNumber: Math.floor((week - 1) / 4) + 1,
+      cycleWeek: weekInPhase,
+      isMaintenance: isDeload,
+      phaseName: isDeload ? 'Recovery Week' : `Endurance Capacity Wk ${weekInPhase}`,
+      shortTag: isDeload ? 'Capacity Recov' : `Stamina Wk ${weekInPhase}`,
+      tagColor: isDeload ? '#818cf8' : '#f43f5e',
+      objective: isDeload
+        ? 'Restoration: Light aerobic base and muscle recovery.'
+        : 'Athletic Glycogen Density: High-carb endurance fueling VO2 max and stamina.',
+    };
+  }
+}
+
+/**
+ * Computes exact nutritional targets with goal-driven formulas:
+ */
+export function calculateTargets(profile = {}) {
   const {
     gender = 'male',
-    weight = 70,
+    weight = 62,
     height = 175,
     age = 25,
-    goal = 'muscle',
+    goal = 'loss',
     activityLevel = 'moderate',
     dietPreference = 'high_protein',
   } = profile;
 
-  const w = parseFloat(weight) || 70;
+  const w = parseFloat(weight) || 62;
   const bmr = calculateBMR(gender, w, height, age);
   const tdee = calculateTDEE(bmr, activityLevel);
 
-  let calDelta = 0;
-  let proteinFactor = 2.0; // g/kg
+  let trainingCalories, restCalories, proteinGrams, fatGrams, fiberGrams, carbGrams;
+  let maintenanceCalories, maintenanceProtein, maintenanceFat, maintenanceFiber, maintenanceCarbs;
 
   if (goal === 'loss') {
-    calDelta = -450;
-    proteinFactor = 2.2;
+    // Exact user-specified formula for 62kg weight loss:
+    // body weight 62 * 24.1935 = 1500 kcal daily
+    // body weight 62 * 1.5 = 93g protein
+    // body weight 62 * 0.7 = 43.4g fat
+    // calories 1500 / 1000 * 14 = 21g fiber
+    // calories - (P*4 + F*9) / 4 = 184.3g carbs
+    trainingCalories = Math.abs(w - 62) < 0.1 ? 1500 : Math.round(w * 24.1935);
+    restCalories = trainingCalories;
+    proteinGrams = Math.round(w * 1.5 * 10) / 10;
+    fatGrams = Math.round(w * 0.7 * 10) / 10;
+    fiberGrams = Math.round((trainingCalories / 1000) * 14 * 10) / 10;
+    carbGrams = Math.round(((trainingCalories - (proteinGrams * 4 + fatGrams * 9)) / 4) * 10) / 10;
+
+    // Maintenance refeed (2:1 periodization)
+    maintenanceCalories = Math.max(trainingCalories + 380, Math.round(w * 31));
+    maintenanceProtein = proteinGrams;
+    maintenanceFat = Math.round(w * 0.75 * 10) / 10;
+    maintenanceFiber = Math.round((maintenanceCalories / 1000) * 14 * 10) / 10;
+    maintenanceCarbs = Math.round(((maintenanceCalories - (maintenanceProtein * 4 + maintenanceFat * 9)) / 4) * 10) / 10;
+  } else if (goal === 'muscle') {
+    // Lean Hypertrophy: slight clean surplus + high protein
+    trainingCalories = Math.round(w * 33);
+    restCalories = Math.round(w * 29);
+    proteinGrams = Math.round(w * 2.0 * 10) / 10;
+    fatGrams = Math.round(w * 0.8 * 10) / 10;
+    fiberGrams = Math.round((trainingCalories / 1000) * 14 * 10) / 10;
+    carbGrams = Math.round(((trainingCalories - (proteinGrams * 4 + fatGrams * 9)) / 4) * 10) / 10;
+
+    maintenanceCalories = Math.round(w * 31);
+    maintenanceProtein = proteinGrams;
+    maintenanceFat = fatGrams;
+    maintenanceFiber = Math.round((maintenanceCalories / 1000) * 14 * 10) / 10;
+    maintenanceCarbs = Math.round(((maintenanceCalories - (maintenanceProtein * 4 + maintenanceFat * 9)) / 4) * 10) / 10;
   } else if (goal === 'gain') {
-    calDelta = +450;
-    proteinFactor = 1.8;
-  } else if (goal === 'endurance') {
-    calDelta = -100;
-    proteinFactor = 1.9;
+    // Healthy Weight Gain: mass building surplus
+    trainingCalories = Math.round(w * 36);
+    restCalories = Math.round(w * 32);
+    proteinGrams = Math.round(w * 1.8 * 10) / 10;
+    fatGrams = Math.round(w * 1.0 * 10) / 10;
+    fiberGrams = Math.round((trainingCalories / 1000) * 14 * 10) / 10;
+    carbGrams = Math.round(((trainingCalories - (proteinGrams * 4 + fatGrams * 9)) / 4) * 10) / 10;
+
+    maintenanceCalories = Math.round(w * 31);
+    maintenanceProtein = proteinGrams;
+    maintenanceFat = fatGrams;
+    maintenanceFiber = Math.round((maintenanceCalories / 1000) * 14 * 10) / 10;
+    maintenanceCarbs = Math.round(((maintenanceCalories - (maintenanceProtein * 4 + maintenanceFat * 9)) / 4) * 10) / 10;
   } else {
-    // muscle / recomp
-    calDelta = +200;
-    proteinFactor = 2.1;
+    // Stamina & Conditioning: high-carb athletic endurance
+    trainingCalories = Math.round(w * 31);
+    restCalories = Math.round(w * 27);
+    proteinGrams = Math.round(w * 1.6 * 10) / 10;
+    fatGrams = Math.round(w * 0.7 * 10) / 10;
+    fiberGrams = Math.round((trainingCalories / 1000) * 14 * 10) / 10;
+    carbGrams = Math.round(((trainingCalories - (proteinGrams * 4 + fatGrams * 9)) / 4) * 10) / 10;
+
+    maintenanceCalories = trainingCalories;
+    maintenanceProtein = proteinGrams;
+    maintenanceFat = fatGrams;
+    maintenanceFiber = fiberGrams;
+    maintenanceCarbs = carbGrams;
   }
 
-  const trainingCalories = Math.max(1400, Math.round(tdee + calDelta));
-  const restCalories = Math.max(1300, Math.round(trainingCalories - (goal === 'loss' ? 150 : 220)));
-
-  const dailyProteinGrams = Math.round(w * proteinFactor);
-
-  // Calculate Carbs & Fats based on dietary preference
-  let fatGrams = Math.round((trainingCalories * 0.25) / 9);
-  let carbGrams = Math.max(50, Math.round((trainingCalories - (dailyProteinGrams * 4 + fatGrams * 9)) / 4));
-
-  if (dietPreference === 'keto') {
-    // 70% Fat, 25% Protein, 5% Carbs
-    fatGrams = Math.round((trainingCalories * 0.70) / 9);
-    carbGrams = Math.max(20, Math.round((trainingCalories * 0.05) / 4));
-  } else if (dietPreference === 'high_protein') {
-    // 40% Protein, 35% Carbs, 25% Fat
-    fatGrams = Math.round((trainingCalories * 0.25) / 9);
-    carbGrams = Math.max(50, Math.round((trainingCalories - (dailyProteinGrams * 4 + fatGrams * 9)) / 4));
-  }
-
-  const waterLiters = Math.min(5, Math.max(2.5, parseFloat((w * 0.035 + 0.8).toFixed(1))));
+  const waterLiters = Math.min(5, Math.max(2.8, parseFloat((w * 0.035 + 0.8).toFixed(1))));
   const waterGlasses = Math.min(20, Math.max(10, Math.round(waterLiters / 0.25)));
 
   return {
@@ -198,9 +324,26 @@ export function calculateTargets(profile) {
     tdee,
     trainingCalories,
     restCalories,
-    proteinGrams: dailyProteinGrams,
+    proteinGrams,
     carbGrams,
     fatGrams,
+    fiberGrams,
+
+    deficit: {
+      calories: trainingCalories,
+      protein: proteinGrams,
+      carbs: carbGrams,
+      fats: fatGrams,
+      fiber: fiberGrams,
+    },
+    maintenance: {
+      calories: maintenanceCalories,
+      protein: maintenanceProtein,
+      carbs: maintenanceCarbs,
+      fats: maintenanceFat,
+      fiber: maintenanceFiber,
+    },
+
     waterLiters,
     waterGlasses,
   };
@@ -209,109 +352,123 @@ export function calculateTargets(profile) {
 // ── Nutrition & Meal Generator ───────────────────────────────────────────────
 
 export function generateMeals(goal, trainingCalories, restCalories, targetProtein, dietPreference = 'balanced') {
-  const scaleTrain = trainingCalories / 2000;
-  const scaleRest = restCalories / 1800;
+  const scaleTrain = (trainingCalories || 1500) / 1500;
+  const scaleRest = (restCalories || 1380) / 1500;
 
-  // Meal templates customized by diet preference
+  // Calibrated meal items for 1500 kcal baseline (~350-480 kcal per main meal)
   const mealSets = {
     balanced: {
       breakfast: [
-        { name: 'Oatmeal with Honey, Milk & Chia Seeds', portion: `${Math.round(50 * scaleTrain)}g oats + 250ml milk + 1 tbsp chia`, calories: Math.round(280 * scaleTrain), protein: Math.round(13 * scaleTrain) },
-        { name: 'Boiled Eggs / Paneer Slices', portion: '2 whole eggs or 80g fresh paneer', calories: Math.round(150 * scaleTrain), protein: Math.round(14 * scaleTrain) },
-        { name: 'Fresh Banana or Apple', portion: '1 medium fruit', calories: 90, protein: 1 },
+        { name: 'Rolled Oats with Skimmed Milk & Chia Seeds', portion: `${Math.round(45 * scaleTrain)}g oats + 200ml milk + 1 tsp chia`, calories: Math.round(260 * scaleTrain), protein: Math.round(13 * scaleTrain), carbs: Math.round(38 * scaleTrain), fats: 6, fiber: 5 },
+        { name: 'Boiled Egg Whites / Low-Fat Paneer', portion: '2 egg whites or 60g low-fat paneer', calories: Math.round(110 * scaleTrain), protein: Math.round(14 * scaleTrain), carbs: 2, fats: 4, fiber: 0 },
       ],
       lunch: [
-        { name: 'Whole Wheat Roti or Brown Rice', portion: '2-3 rotis or 1.5 cup rice', calories: Math.round(220 * scaleTrain), protein: Math.round(6 * scaleTrain) },
-        { name: 'Chicken Breast or Soya Curry', portion: `${Math.round(140 * scaleTrain)}g chicken or 100g soya chunks`, calories: Math.round(260 * scaleTrain), protein: Math.round(34 * scaleTrain) },
-        { name: 'Yellow Lentil Dal (Tadka)', portion: '1 medium bowl (150g)', calories: Math.round(140 * scaleTrain), protein: Math.round(8 * scaleTrain) },
-        { name: 'Mixed Cucumber & Carrot Salad', portion: '1 bowl with lemon juice', calories: 45, protein: 2 },
+        { name: 'Whole Wheat Roti or Brown Rice', portion: '2 medium rotis or 1 cup brown rice', calories: Math.round(200 * scaleTrain), protein: 6, carbs: Math.round(42 * scaleTrain), fats: 2, fiber: 4 },
+        { name: 'Grilled Chicken Breast or Low-Fat Paneer Curry', portion: `${Math.round(120 * scaleTrain)}g chicken or 90g paneer`, calories: Math.round(190 * scaleTrain), protein: Math.round(32 * scaleTrain), carbs: 4, fats: 5, fiber: 1 },
+        { name: 'Mixed Cucumber, Tomato & Carrot Salad', portion: '1 bowl with lemon & sea salt', calories: 45, protein: 1, carbs: 9, fats: 0, fiber: 3 },
       ],
       snack: [
-        { name: 'Greek Yogurt or Curd with Mixed Berries', portion: '1 bowl (180g) curd', calories: Math.round(130 * scaleTrain), protein: Math.round(9 * scaleTrain) },
-        { name: 'Roasted Almonds & Walnuts', portion: '15g mixed nuts', calories: Math.round(100 * scaleTrain), protein: 4 },
+        { name: 'Greek Yogurt or Fresh Curd with Berries', portion: '150g curd + handful blueberries', calories: Math.round(120 * scaleTrain), protein: Math.round(9 * scaleTrain), carbs: 14, fats: 3, fiber: 2 },
+        { name: 'Almonds or Walnuts', portion: '8-10 almonds (12g)', calories: Math.round(75 * scaleTrain), protein: 3, carbs: 2, fats: 7, fiber: 2 },
       ],
       preworkout: [
-        { name: 'Black Coffee or Green Tea', portion: '1 cup', calories: 5, protein: 0 },
-        { name: 'Banana with 1 tsp Peanut Butter', portion: '1 fruit + 1 tsp peanut butter', calories: Math.round(140 * scaleTrain), protein: 4 },
+        { name: 'Black Coffee + 1 Small Banana', portion: '1 cup black coffee + 1 banana (80g)', calories: Math.round(90 * scaleTrain), protein: 1, carbs: 22, fats: 0, fiber: 2 },
       ],
       dinner: [
-        { name: 'Grilled Fish or Low-Fat Paneer with Veggies', portion: `${Math.round(140 * scaleTrain)}g fish/paneer + sauteed broccoli/beans`, calories: Math.round(250 * scaleTrain), protein: Math.round(28 * scaleTrain) },
-        { name: 'Roti or Quinoa Pilaf', portion: '1-2 rotis or 1 cup quinoa', calories: Math.round(160 * scaleTrain), protein: Math.round(5 * scaleTrain) },
-        { name: 'Warm Vegetable Soup', portion: '1 bowl', calories: 60, protein: 2 },
+        { name: 'Grilled Fish / Tofu / Chicken Breast with Steamed Veggies', portion: `${Math.round(120 * scaleTrain)}g protein + broccoli & beans`, calories: Math.round(220 * scaleTrain), protein: Math.round(28 * scaleTrain), carbs: 10, fats: 6, fiber: 4 },
+        { name: 'Warm Yellow Dal or Clear Vegetable Soup', portion: '1 medium bowl (150g)', calories: Math.round(110 * scaleTrain), protein: 6, carbs: 16, fats: 2, fiber: 3 },
+      ],
+    },
+    high_protein: {
+      breakfast: [
+        { name: 'Egg White Omelet with Spinach & 1 Whole Egg', portion: '3 whites + 1 whole egg + spinach', calories: Math.round(190 * scaleTrain), protein: Math.round(22 * scaleTrain), carbs: 3, fats: 6, fiber: 1 },
+        { name: 'Rolled Oats with Cinnamon & Chia Seeds', portion: `${Math.round(40 * scaleTrain)}g oats in water/almond milk`, calories: Math.round(160 * scaleTrain), protein: 6, carbs: 28, fats: 3, fiber: 4 },
+      ],
+      lunch: [
+        { name: 'Herb Grilled Chicken Breast or Soya Chunks', portion: `${Math.round(140 * scaleTrain)}g chicken or 60g soya chunks`, calories: Math.round(220 * scaleTrain), protein: Math.round(36 * scaleTrain), carbs: 3, fats: 4, fiber: 2 },
+        { name: 'Multigrain Roti or Quinoa', portion: '1-2 rotis or 3/4 cup cooked quinoa', calories: Math.round(160 * scaleTrain), protein: 5, carbs: 32, fats: 2, fiber: 4 },
+        { name: 'Cruciferous Greens Salad (Broccoli, Lettuce, Lemon)', portion: '1 large bowl', calories: 45, protein: 3, carbs: 7, fats: 1, fiber: 4 },
+      ],
+      snack: [
+        { name: 'Greek Yogurt or Whey Isolate with Water', portion: '1 scoop whey or 160g non-fat greek yogurt', calories: Math.round(130 * scaleTrain), protein: Math.round(22 * scaleTrain), carbs: 4, fats: 1, fiber: 0 },
+        { name: 'Crisp Apple or Pear', portion: '1 small fruit (100g)', calories: 60, protein: 0, carbs: 15, fats: 0, fiber: 3 },
+      ],
+      preworkout: [
+        { name: 'Espresso or Black Americano + 1 Medjool Date', portion: '1 coffee shot + 1 date (20g)', calories: 70, protein: 1, carbs: 17, fats: 0, fiber: 2 },
+      ],
+      dinner: [
+        { name: 'Pan-Seared White Fish / Lemon Chicken Breast', portion: `${Math.round(130 * scaleTrain)}g lean fish or chicken`, calories: Math.round(200 * scaleTrain), protein: Math.round(30 * scaleTrain), carbs: 2, fats: 4, fiber: 0 },
+        { name: 'Sauteed Zucchini, Bell Peppers & French Beans', portion: '1 bowl cooked in 1/2 tsp olive oil', calories: 85, protein: 3, carbs: 10, fats: 3, fiber: 4 },
       ],
     },
     vegetarian: {
       breakfast: [
-        { name: 'Vegetable Poha or Rolled Oats with Milk', portion: '1.5 cup poha + 200ml milk', calories: Math.round(270 * scaleTrain), protein: Math.round(10 * scaleTrain) },
-        { name: 'Boiled Moong Sprouts Salad', portion: '1 bowl (120g) with tomatoes & lemon', calories: Math.round(140 * scaleTrain), protein: Math.round(14 * scaleTrain) },
-        { name: 'Almonds & Pumpkin Seeds', portion: '10 almonds + 1 tsp seeds', calories: 90, protein: 4 },
+        { name: 'Sprouted Moong & Chickpea Chaat with Lemon', portion: '1 bowl (120g) sprouts + cucumber & tomato', calories: Math.round(170 * scaleTrain), protein: Math.round(12 * scaleTrain), carbs: 26, fats: 2, fiber: 6 },
+        { name: 'Low-Fat Paneer Slices or Paneer Bhurji', portion: `${Math.round(75 * scaleTrain)}g low-fat paneer`, calories: Math.round(150 * scaleTrain), protein: Math.round(16 * scaleTrain), carbs: 4, fats: 7, fiber: 0 },
       ],
       lunch: [
-        { name: 'Multigrain Roti with Ghee', portion: '2-3 rotis (80-120g)', calories: Math.round(220 * scaleTrain), protein: Math.round(7 * scaleTrain) },
-        { name: 'Low-Fat Paneer Bhurji / Soya Chunks Curry', portion: `${Math.round(120 * scaleTrain)}g paneer or soya`, calories: Math.round(250 * scaleTrain), protein: Math.round(26 * scaleTrain) },
-        { name: 'Thick Rajma or Chhole (Chickpea) Curry', portion: '1 large bowl (180g)', calories: Math.round(180 * scaleTrain), protein: Math.round(11 * scaleTrain) },
-        { name: 'Chilled Cucumber Raita', portion: '1/2 bowl curd with roasted cumin', calories: 60, protein: 3 },
+        { name: 'Whole Wheat Chapati', portion: '2 medium chapatis (60g flour)', calories: Math.round(180 * scaleTrain), protein: 6, carbs: 36, fats: 2, fiber: 4 },
+        { name: 'Soya Chunks Curry or Low-Fat Paneer Gravy', portion: `${Math.round(50 * scaleTrain)}g dry soya or 80g paneer`, calories: Math.round(210 * scaleTrain), protein: Math.round(26 * scaleTrain), carbs: 14, fats: 6, fiber: 6 },
+        { name: 'Yellow Moong Dal with Cumin', portion: '1 medium bowl (150g)', calories: Math.round(120 * scaleTrain), protein: 7, carbs: 18, fats: 2, fiber: 3 },
+        { name: 'Cucumber & Mint Raita', portion: '100g low-fat curd + grated cucumber', calories: 60, protein: 4, carbs: 6, fats: 2, fiber: 1 },
       ],
       snack: [
-        { name: 'Roasted Makhana (Foxnuts) & Roasted Chana', portion: '1 cup makhana + 30g chana', calories: Math.round(150 * scaleTrain), protein: Math.round(8 * scaleTrain) },
-        { name: 'Spiced Buttermilk (Chaas)', portion: '1 tall glass (250ml)', calories: 50, protein: 4 },
+        { name: 'Roasted Makhana (Foxnuts) & Roasted Chana', portion: '20g makhana + 20g chana', calories: Math.round(140 * scaleTrain), protein: Math.round(7 * scaleTrain), carbs: 22, fats: 3, fiber: 4 },
+        { name: 'Chilled Spiced Buttermilk (Chaas)', portion: '1 tall glass (250ml)', calories: 45, protein: 3, carbs: 4, fats: 1, fiber: 0 },
       ],
       preworkout: [
-        { name: 'Black Coffee + 1 Date & Handful Raisins', portion: 'Natural pre-workout energy', calories: 90, protein: 1 },
+        { name: 'Black Coffee + 1 Banana', portion: '1 mug + 1 small banana', calories: 90, protein: 1, carbs: 22, fats: 0, fiber: 2 },
       ],
       dinner: [
-        { name: 'Tofu or Paneer Stir-Fry with Bell Peppers & Beans', portion: `${Math.round(130 * scaleTrain)}g paneer/tofu + veggies`, calories: Math.round(240 * scaleTrain), protein: Math.round(24 * scaleTrain) },
-        { name: 'Whole Wheat Roti or Brown Rice', portion: '1-2 rotis', calories: Math.round(150 * scaleTrain), protein: 5 },
-        { name: 'Warm Turmeric Golden Milk', portion: '1 cup milk + turmeric + black pepper', calories: 80, protein: 5 },
+        { name: 'Tofu / Paneer Stir-Fry with Broccoli & Mushrooms', portion: `${Math.round(100 * scaleTrain)}g tofu/paneer + mixed veggies`, calories: Math.round(220 * scaleTrain), protein: Math.round(20 * scaleTrain), carbs: 12, fats: 8, fiber: 4 },
+        { name: 'Warm Lentil Soup or Vegetable Broth', portion: '1 bowl', calories: 75, protein: 4, carbs: 12, fats: 1, fiber: 3 },
       ],
     },
     vegan: {
       breakfast: [
-        { name: 'Protein Oatmeal with Soy/Almond Milk & Chia', portion: '60g oats + 250ml soy milk + chia', calories: Math.round(310 * scaleTrain), protein: Math.round(18 * scaleTrain) },
-        { name: 'Peanut Butter & Banana Toast', portion: '1 slice sourdough + 1 tbsp peanut butter', calories: Math.round(180 * scaleTrain), protein: Math.round(7 * scaleTrain) },
+        { name: 'Protein Oatmeal with Soy Milk & Chia Seeds', portion: '45g oats + 200ml soy milk + 1 tsp chia', calories: Math.round(270 * scaleTrain), protein: Math.round(16 * scaleTrain), carbs: 38, fats: 6, fiber: 6 },
+        { name: 'Fresh Papaya or Apple slices', portion: '100g fruit', calories: 50, protein: 1, carbs: 12, fats: 0, fiber: 2 },
       ],
       lunch: [
-        { name: 'Tofu & Edamame Quinoa Power Bowl', portion: `${Math.round(140 * scaleTrain)}g firm tofu + 50g edamame + quinoa`, calories: Math.round(360 * scaleTrain), protein: Math.round(30 * scaleTrain) },
-        { name: 'Lentil / Chickpea Stew with Spinach', portion: '1 large bowl (200g)', calories: Math.round(210 * scaleTrain), protein: Math.round(13 * scaleTrain) },
-        { name: 'Green Salad with Tahini / Olive Oil', portion: '1 bowl cucumber, greens & flaxseeds', calories: 80, protein: 3 },
+        { name: 'Tofu & Edamame Quinoa Power Bowl', portion: `${Math.round(110 * scaleTrain)}g firm tofu + 40g edamame + quinoa`, calories: Math.round(290 * scaleTrain), protein: Math.round(24 * scaleTrain), carbs: 32, fats: 7, fiber: 6 },
+        { name: 'Spinach & Chickpea Curry', portion: '1 medium bowl (150g)', calories: Math.round(160 * scaleTrain), protein: 9, carbs: 22, fats: 4, fiber: 5 },
+        { name: 'Green Salad with Lemon Dressing', portion: '1 bowl cucumber, greens & flaxseeds', calories: 50, protein: 2, carbs: 6, fats: 2, fiber: 2 },
       ],
       snack: [
-        { name: 'Roasted Soynuts & Pumpkin Seeds', portion: '40g roasted seeds/soynuts', calories: Math.round(170 * scaleTrain), protein: Math.round(14 * scaleTrain) },
-        { name: 'Fresh Seasonal Fruit (Papaya / Orange)', portion: '1 cup sliced', calories: 60, protein: 1 },
+        { name: 'Roasted Soynuts & Pumpkin Seeds', portion: '25g roasted seeds & soynuts', calories: Math.round(130 * scaleTrain), protein: Math.round(10 * scaleTrain), carbs: 6, fats: 7, fiber: 3 },
+        { name: 'Fresh Orange or Guava', portion: '1 fruit', calories: 60, protein: 1, carbs: 14, fats: 0, fiber: 3 },
       ],
       preworkout: [
-        { name: 'Black Coffee + 2 Medjool Dates', portion: '1 mug + 2 dates', calories: 110, protein: 1 },
+        { name: 'Black Coffee + 2 Medjool Dates', portion: '1 mug + 2 dates', calories: 110, protein: 1, carbs: 28, fats: 0, fiber: 2 },
       ],
       dinner: [
-        { name: 'Tempeh or Soya Chunk Curry with Brown Rice', portion: `${Math.round(130 * scaleTrain)}g tempeh/soya + 1 cup rice`, calories: Math.round(330 * scaleTrain), protein: Math.round(28 * scaleTrain) },
-        { name: 'Steamed Broccoli, Carrots & Zucchini', portion: '1 large bowl', calories: 70, protein: 4 },
+        { name: 'Tempeh or Soya Chunk Stir-Fry with Beans', portion: `${Math.round(100 * scaleTrain)}g tempeh/soya + veggies`, calories: Math.round(240 * scaleTrain), protein: Math.round(26 * scaleTrain), carbs: 12, fats: 8, fiber: 6 },
+        { name: 'Steamed Broccoli, Carrots & Zucchini', portion: '1 large bowl', calories: 65, protein: 3, carbs: 11, fats: 1, fiber: 4 },
       ],
     },
     keto: {
       breakfast: [
-        { name: '3-Egg Omelet with Spinach, Mushrooms & Cheese', portion: '3 whole eggs + 30g cheese + butter', calories: Math.round(340 * scaleTrain), protein: Math.round(24 * scaleTrain) },
-        { name: 'Avocado Half with Himalayan Pink Salt', portion: '1/2 medium avocado (~75g)', calories: Math.round(120 * scaleTrain), protein: 2 },
+        { name: '2-Egg Omelet with Spinach & Butter', portion: '2 whole eggs + spinach in 1 tsp grass-fed butter', calories: Math.round(220 * scaleTrain), protein: Math.round(14 * scaleTrain), carbs: 2, fats: 17, fiber: 1 },
+        { name: 'Avocado Slices with Sea Salt', portion: '1/3 medium avocado (50g)', calories: Math.round(85 * scaleTrain), protein: 1, carbs: 4, fats: 8, fiber: 3 },
       ],
       lunch: [
-        { name: 'Grilled Chicken Breast with Olive Oil & Herbs', portion: `${Math.round(160 * scaleTrain)}g chicken breast in extra virgin olive oil`, calories: Math.round(320 * scaleTrain), protein: Math.round(40 * scaleTrain) },
-        { name: 'Creamy Spinach or Sauteed Paneer / Tofu', portion: `${Math.round(100 * scaleTrain)}g paneer/tofu in butter`, calories: Math.round(260 * scaleTrain), protein: Math.round(18 * scaleTrain) },
-        { name: 'Green Salad with Avocado Dressing', portion: 'Lettuce, cucumber, walnuts, olive oil', calories: 120, protein: 2 },
+        { name: 'Grilled Herb Chicken Thigh / Salmon', portion: `${Math.round(130 * scaleTrain)}g chicken thigh or salmon`, calories: Math.round(260 * scaleTrain), protein: Math.round(30 * scaleTrain), carbs: 0, fats: 14, fiber: 0 },
+        { name: 'Sauteed Asparagus & Mushrooms in Olive Oil', portion: '1 bowl in 1 tsp olive oil', calories: 95, protein: 3, carbs: 4, fats: 7, fiber: 2 },
       ],
       snack: [
-        { name: 'Handful of Walnuts & Macadamia Nuts', portion: '30g mixed high-fat nuts', calories: Math.round(190 * scaleTrain), protein: 5 },
-        { name: 'Salted Paneer Cubes or String Cheese', portion: '50g', calories: 140, protein: 10 },
+        { name: 'Handful of Walnuts & Macadamia Nuts', portion: '20g mixed keto nuts', calories: Math.round(140 * scaleTrain), protein: 3, carbs: 2, fats: 14, fiber: 2 },
       ],
       preworkout: [
-        { name: 'Black Coffee with 1 tsp MCT / Coconut Oil', portion: 'Keto bullet coffee', calories: 45, protein: 0 },
+        { name: 'Black Coffee with 1/2 tsp MCT Oil', portion: 'Bullet coffee', calories: 45, protein: 0, carbs: 0, fats: 5, fiber: 0 },
       ],
       dinner: [
-        { name: 'Pan-Seared Salmon or Grilled Mutton / Chicken Thigh', portion: `${Math.round(160 * scaleTrain)}g rich protein`, calories: Math.round(340 * scaleTrain), protein: Math.round(35 * scaleTrain) },
-        { name: 'Cauliflower Mash with Butter & Garlic', portion: '1.5 cups steamed & pureed cauliflower', calories: 90, protein: 3 },
+        { name: 'Pan-Seared Low-Fat Paneer / Fish Fillet', portion: `${Math.round(120 * scaleTrain)}g paneer/fish`, calories: Math.round(220 * scaleTrain), protein: Math.round(24 * scaleTrain), carbs: 3, fats: 12, fiber: 0 },
+        { name: 'Cauliflower Rice with Garlic & Herbs', portion: '1.5 cups sauteed cauliflower', calories: 55, protein: 2, carbs: 5, fats: 2, fiber: 3 },
       ],
     },
   };
 
-  const activeDietKey = mealSets[dietPreference] ? dietPreference : 'balanced';
+  const activeDietKey = mealSets[dietPreference] ? dietPreference : 'high_protein';
   const template = mealSets[activeDietKey];
 
   const buildDayMeals = (scale, isRestDay = false) => [
@@ -319,15 +476,15 @@ export function generateMeals(goal, trainingCalories, restCalories, targetProtei
       id: 'breakfast',
       label: isRestDay ? 'Rest & Repair Breakfast' : 'Power Breakfast',
       icon: '🍳',
-      suggestedCalories: Math.round(480 * scale),
-      suggestedProtein: Math.round(targetProtein * 0.25),
+      suggestedCalories: Math.round(370 * scale),
+      suggestedProtein: Math.round(targetProtein * 0.28),
       items: template.breakfast,
     },
     {
       id: 'lunch',
-      label: isRestDay ? 'Nourishing Lunch' : 'High-Protein Lunch',
+      label: isRestDay ? 'Nourishing Lunch' : 'Lean High-Protein Lunch',
       icon: '🍛',
-      suggestedCalories: Math.round(650 * scale),
+      suggestedCalories: Math.round(440 * scale),
       suggestedProtein: Math.round(targetProtein * 0.35),
       items: template.lunch,
     },
@@ -335,24 +492,24 @@ export function generateMeals(goal, trainingCalories, restCalories, targetProtei
       id: 'snack',
       label: 'Afternoon Fuel',
       icon: '🍎',
-      suggestedCalories: Math.round(230 * scale),
+      suggestedCalories: Math.round(190 * scale),
       suggestedProtein: Math.round(targetProtein * 0.12),
       items: template.snack,
     },
     ...(!isRestDay ? [{
       id: 'preworkout',
-      label: 'Pre-Workout Booster',
+      label: 'Pre-Workout Energizer',
       icon: '⚡',
-      suggestedCalories: Math.round(140 * scale),
-      suggestedProtein: Math.round(targetProtein * 0.06),
+      suggestedCalories: Math.round(90 * scale),
+      suggestedProtein: 2,
       items: template.preworkout,
     }] : []),
     {
       id: 'dinner',
       label: isRestDay ? 'Light Recovery Dinner' : 'Lean Recovery Dinner',
       icon: '🌙',
-      suggestedCalories: Math.round(460 * scale),
-      suggestedProtein: Math.round(targetProtein * 0.22),
+      suggestedCalories: Math.round(330 * scale),
+      suggestedProtein: Math.round(targetProtein * 0.25),
       items: template.dinner,
     },
   ];
@@ -362,19 +519,19 @@ export function generateMeals(goal, trainingCalories, restCalories, targetProtei
       label: 'Training Day',
       meals: buildDayMeals(scaleTrain, false),
       targets: {
-        calories: { min: Math.round(trainingCalories - 100), max: Math.round(trainingCalories + 100), unit: 'kcal/day' },
-        protein: { min: Math.round(targetProtein - 10), max: Math.round(targetProtein + 15), unit: 'g/day' },
-        water: { min: parseFloat((trainingCalories > 2200 ? 3.5 : 3.0).toFixed(1)), max: parseFloat((trainingCalories > 2200 ? 4.5 : 4.0).toFixed(1)), unit: 'L/day' },
+        calories: { min: Math.round(trainingCalories - 50), max: Math.round(trainingCalories + 50), unit: 'kcal/day' },
+        protein: { min: Math.round(targetProtein - 5), max: Math.round(targetProtein + 10), unit: 'g/day' },
+        water: { min: 3.0, max: 4.0, unit: 'L/day' },
         sleep: { min: 7.5, unit: 'hrs/night' },
-        steps: { min: goal === 'loss' ? 10000 : 8000, max: goal === 'loss' ? 14000 : 10000, unit: 'steps/day' },
+        steps: { min: 8000, max: 12000, unit: 'steps/day' },
       },
     },
     rest: {
       label: 'Rest Day',
       meals: buildDayMeals(scaleRest, true),
       targets: {
-        calories: { min: Math.round(restCalories - 100), max: Math.round(restCalories + 100), unit: 'kcal/day' },
-        protein: { min: Math.round(targetProtein - 15), max: Math.round(targetProtein + 10), unit: 'g/day' },
+        calories: { min: Math.round(restCalories - 50), max: Math.round(restCalories + 50), unit: 'kcal/day' },
+        protein: { min: Math.round(targetProtein - 5), max: Math.round(targetProtein + 5), unit: 'g/day' },
         water: { min: 2.8, max: 3.5, unit: 'L/day' },
         sleep: { min: 8.0, unit: 'hrs/night' },
         steps: { min: 6000, max: 9000, unit: 'steps/day' },
@@ -386,11 +543,11 @@ export function generateMeals(goal, trainingCalories, restCalories, targetProtei
 export function generateDietPlan(profile) {
   const targets = calculateTargets(profile);
   const meals = generateMeals(
-    profile.goal,
+    profile.goal || 'loss',
     targets.trainingCalories,
     targets.restCalories,
     targets.proteinGrams,
-    profile.dietPreference || 'balanced'
+    profile.dietPreference || 'high_protein'
   );
   return {
     ...meals,
@@ -399,86 +556,297 @@ export function generateDietPlan(profile) {
   };
 }
 
-// ── Workout Routine Generator ────────────────────────────────────────────────
+// ── Workout Routine Generator & Progressive Overload Architecture ───────────
 
 export const PHASE_CONFIGS = {
-  1: { name: 'Phase 1: Foundation', weeks: 'Weeks 1-4', color: '#10b981', focus: 'Form, Mobility & Muscular Endurance', repBonus: 0, setBonus: 0 },
-  2: { name: 'Phase 2: Work Capacity', weeks: 'Weeks 5-8', color: '#f59e0b', focus: 'Volume & Hypertrophy Accumulation', repBonus: 1, setBonus: 1 },
-  3: { name: 'Phase 3: Strength Overload', weeks: 'Weeks 9-12', color: '#f43f5e', focus: 'Progressive Overload & Intensity', repBonus: 2, setBonus: 1 },
-  4: { name: 'Phase 4: Athletic Peak', weeks: 'Weeks 13-16', color: '#38bdf8', focus: 'Speed, Power & Peak Conditioning', repBonus: 3, setBonus: 2 },
+  1: {
+    id: 1,
+    name: 'Phase 1: Foundation',
+    weeks: 'Weeks 1-4',
+    color: '#38bdf8',
+    focus: 'Motor Control, Form Mastery & Muscular Endurance',
+    compoundSets: 3,
+    compoundReps: '10-12',
+    isolationSets: 3,
+    isolationReps: '12-15',
+    targetRpe: 'RPE 6.5–7.5',
+  },
+  2: {
+    id: 2,
+    name: 'Phase 2: Work Capacity',
+    weeks: 'Weeks 5-8',
+    color: '#818cf8',
+    focus: 'Volume Accumulation & Hypertrophy',
+    compoundSets: 3,
+    compoundReps: '8-10',
+    isolationSets: 3,
+    isolationReps: '10-12',
+    targetRpe: 'RPE 7.5–8.5',
+  },
+  3: {
+    id: 3,
+    name: 'Phase 3: Strength & Density',
+    weeks: 'Weeks 9-12',
+    color: '#f43f5e',
+    focus: 'Mechanical Tension & Heavy Strength',
+    compoundSets: 4,
+    compoundReps: '6-8',
+    isolationSets: 3,
+    isolationReps: '8-10',
+    targetRpe: 'RPE 8.0–9.0',
+  },
+  4: {
+    id: 4,
+    name: 'Phase 4: Athletic Peak',
+    weeks: 'Weeks 13-16',
+    color: '#10b981',
+    focus: 'Power, Speed & Peak Conditioning Density',
+    compoundSets: 3,
+    compoundReps: '6-8',
+    isolationSets: 3,
+    isolationReps: '12-15',
+    targetRpe: 'RPE 8.5–9.5',
+  },
+};
+
+/**
+ * 4-Week Intra-Phase Mesocycle Waves
+ */
+export const PROGRESSION_WAVES = {
+  1: {
+    id: 1,
+    label: 'Accumulation',
+    subLabel: 'Baseline Form',
+    tag: 'Wk 1 · Accumulation',
+    desc: 'Establish solid working weights. Focus on movement tempo and clean technique at RPE 7.',
+    repDelta: 0,
+    setDelta: 0,
+    rpe: 'RPE 7',
+    overloadTip: 'Calibrate baseline weight at RPE 7. Prioritize perfect bar path.',
+  },
+  2: {
+    id: 2,
+    label: 'Progression',
+    subLabel: '+Reps & Load',
+    tag: 'Wk 2 · Progression',
+    desc: 'Push toward upper end of rep range or add +2.5kg on compounds at RPE 7.5–8.',
+    repDelta: 1,
+    setDelta: 0,
+    rpe: 'RPE 7.5–8',
+    overloadTip: 'Aim for +1 to +2 reps or +2.5kg vs last week.',
+  },
+  3: {
+    id: 3,
+    label: 'Peak Overload',
+    subLabel: 'Max Volume & Intensity',
+    tag: 'Wk 3 · Peak Overload',
+    desc: 'Peak mesocycle overload (+1 set on compounds, high effort RPE 8.5–9). Aligns with diet maintenance refeed!',
+    repDelta: 1,
+    setDelta: 1,
+    rpe: 'RPE 8.5–9',
+    overloadTip: 'Maximum mesocycle effort. Push your final set to RPE 8.5-9.',
+  },
+  4: {
+    id: 4,
+    label: 'Active Deload',
+    subLabel: 'Fatigue Dissipation',
+    tag: 'Wk 4 · Active Deload',
+    desc: 'Reduce volume by ~35% (lower sets, submaximal weights at RPE 6). Allows tendons, CNS, and joints to supercompensate.',
+    repDelta: -1,
+    setDelta: -1,
+    rpe: 'RPE 6',
+    overloadTip: 'Deload session. Reduce weight to 65% and focus on speed and recovery.',
+  },
 };
 
 /**
  * Generate 7-day schedule mapping for the selected daysPerWeek and splitType.
  * Day indexes: 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
  */
-export function buildWeeklySchedule(splitType = 'ppl', daysPerWeek = 4) {
-  const schedule = [];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  if (daysPerWeek === 3) {
-    // Mon / Wed / Fri training, others rest
-    if (splitType === 'ppl') {
-      schedule[0] = { type: 'push', label: 'Push (Chest, Shoulders, Triceps)', icon: '💪', isRest: false };
-      schedule[1] = { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true };
-      schedule[2] = { type: 'pull', label: 'Pull (Back, Biceps, Core)', icon: '🏋️', isRest: false };
-      schedule[3] = { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true };
-      schedule[4] = { type: 'legs', label: 'Legs & Core Conditioning', icon: '🦵', isRest: false };
-      schedule[5] = { type: 'cardio', label: 'Zone 2 Mobility', icon: '🚶', isRest: true };
-      schedule[6] = { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true };
+export function buildWeeklySchedule(splitType = 'upper_lower', daysPerWeek = 4) {
+  let schedule = [];
+
+  if (splitType === 'boxing_conditioning') {
+    if (daysPerWeek === 3) {
+      schedule = [
+        { type: 'boxing_upper', label: 'Boxing Power & Upper Calisthenics', icon: '🥊', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'boxing_lower', label: 'Boxing Footwork & Lower Conditioning', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'boxing_hiit', label: 'Fight Camp HIIT & Core Density', icon: '🔥', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Roadwork & Mobility', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 4) {
+      schedule = [
+        { type: 'boxing_upper', label: 'Boxing Power & Push Calisthenics', icon: '🥊', isRest: false },
+        { type: 'boxing_lower', label: 'Boxing Footwork & Plyometric Legs', icon: '🦵', isRest: false },
+        { type: 'rest', label: 'Mid-Week Active Rest', icon: '😴', isRest: true },
+        { type: 'boxing_hiit', label: 'Fight Camp Bag & Speed Intervals', icon: '⚡', isRest: false },
+        { type: 'boxing_pull', label: 'Calisthenics Hypertrophy & Boxer Core', icon: '🔥', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Roadwork & Mobility', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 5) {
+      schedule = [
+        { type: 'boxing_upper', label: 'Boxing Power & Push Calisthenics', icon: '🥊', isRest: false },
+        { type: 'boxing_lower', label: 'Boxing Footwork & Lower Conditioning', icon: '⚡', isRest: false },
+        { type: 'boxing_hiit', label: 'Fight Camp HIIT & Heavy Bag', icon: '🔥', isRest: false },
+        { type: 'rest', label: 'Active Rest & Mobility', icon: '😴', isRest: true },
+        { type: 'boxing_pull', label: 'Shadowboxing Defense & Pull Calisthenics', icon: '🥊', isRest: false },
+        { type: 'boxing_full', label: 'Total Body Calisthenics & Boxer Core', icon: '💪', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
     } else {
-      // Full body 3x
-      schedule[0] = { type: 'fullbody_a', label: 'Full Body A (Squat + Push)', icon: '🔥', isRest: false };
-      schedule[1] = { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true };
-      schedule[2] = { type: 'fullbody_b', label: 'Full Body B (Hinge + Pull)', icon: '🔥', isRest: false };
-      schedule[3] = { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true };
-      schedule[4] = { type: 'fullbody_c', label: 'Full Body C (Athletic Power)', icon: '⚡', isRest: false };
-      schedule[5] = { type: 'cardio', label: 'Zone 2 Mobility', icon: '🚶', isRest: true };
-      schedule[6] = { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true };
+      schedule = [
+        { type: 'boxing_upper', label: 'Boxing Power & Push Calisthenics', icon: '🥊', isRest: false },
+        { type: 'boxing_lower', label: 'Boxing Footwork & Lower Plyometrics', icon: '🦵', isRest: false },
+        { type: 'boxing_hiit', label: 'Fight Camp Bag & Speed Drills', icon: '⚡', isRest: false },
+        { type: 'boxing_pull', label: 'Shadowboxing Defense & Pull Calisthenics', icon: '🥊', isRest: false },
+        { type: 'boxing_full', label: 'Total Body Calisthenics & Boxer Core', icon: '🔥', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Roadwork & Mobility', icon: '🚶', isRest: false },
+        { type: 'rest', label: 'Full Rest & Recovery', icon: '😴', isRest: true },
+      ];
     }
-  } else if (daysPerWeek === 4) {
-    // Mon / Tue / Thu / Fri training, Wed / Sat / Sun rest
-    schedule[0] = { type: 'upper_a', label: 'Upper Body (Push Focus)', icon: '💪', isRest: false };
-    schedule[1] = { type: 'lower_a', label: 'Lower Body (Quad & Calves)', icon: '🦵', isRest: false };
-    schedule[2] = { type: 'rest', label: 'Mid-Week Active Rest', icon: '😴', isRest: true };
-    schedule[3] = { type: 'upper_b', label: 'Upper Body (Pull & Shoulders)', icon: '🏋️', isRest: false };
-    schedule[4] = { type: 'lower_b', label: 'Lower Body (Hamstrings & Glutes)', icon: '🦵', isRest: false };
-    schedule[5] = { type: 'cardio', label: 'Zone 2 Mobility Walk', icon: '🚶', isRest: true };
-    schedule[6] = { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true };
-  } else if (daysPerWeek === 5) {
-    // 5-day PPL + Upper/Lower
-    schedule[0] = { type: 'push', label: 'Push Strength', icon: '💪', isRest: false };
-    schedule[1] = { type: 'pull', label: 'Pull Strength', icon: '🏋️', isRest: false };
-    schedule[2] = { type: 'legs', label: 'Legs Hypertrophy', icon: '🦵', isRest: false };
-    schedule[3] = { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true };
-    schedule[4] = { type: 'upper', label: 'Upper Body Hypertrophy', icon: '💪', isRest: false };
-    schedule[5] = { type: 'lower_conditioning', label: 'Lower Body & Conditioning', icon: '⚡', isRest: false };
-    schedule[6] = { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true };
-  } else {
-    // 6 Days: PPL x 2 or Boxing Camp
-    if (splitType === 'boxing_conditioning') {
-      schedule[0] = { type: 'upper', label: 'Upper Body Strength', icon: '💪', isRest: false };
-      schedule[1] = { type: 'boxing', label: 'Boxing Conditioning', icon: '🥊', isRest: false };
-      schedule[2] = { type: 'lower', label: 'Lower Body + Core', icon: '🦵', isRest: false };
-      schedule[3] = { type: 'boxingHiit', label: 'Boxing Skills + HIIT', icon: '⚡', isRest: false };
-      schedule[4] = { type: 'fullbody', label: 'Full Body Calisthenics', icon: '🔥', isRest: false };
-      schedule[5] = { type: 'cardio', label: 'Zone 2 + Mobility', icon: '🚶', isRest: false };
-      schedule[6] = { type: 'fullRest', label: 'Full Rest & Recovery', icon: '😴', isRest: true };
+  } else if (splitType === 'ppl') {
+    if (daysPerWeek === 3) {
+      schedule = [
+        { type: 'push', label: 'Push (Chest, Shoulders, Triceps)', icon: '💪', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'pull', label: 'Pull (Back, Biceps, Core)', icon: '🏋️', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'legs', label: 'Legs & Core Conditioning', icon: '🦵', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 4) {
+      schedule = [
+        { type: 'push', label: 'Push Strength', icon: '💪', isRest: false },
+        { type: 'pull', label: 'Pull Strength', icon: '🏋️', isRest: false },
+        { type: 'rest', label: 'Active Rest', icon: '😴', isRest: true },
+        { type: 'legs', label: 'Legs & Calves', icon: '🦵', isRest: false },
+        { type: 'upper', label: 'Upper Hypertrophy & Core', icon: '💪', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 5) {
+      schedule = [
+        { type: 'push', label: 'Push Strength', icon: '💪', isRest: false },
+        { type: 'pull', label: 'Pull Strength', icon: '🏋️', isRest: false },
+        { type: 'legs', label: 'Legs Hypertrophy', icon: '🦵', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'upper', label: 'Upper Body Hypertrophy', icon: '💪', isRest: false },
+        { type: 'lower_conditioning', label: 'Lower Body & Conditioning', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
     } else {
-      // Classic 6-Day PPL
-      schedule[0] = { type: 'push_1', label: 'Push A (Heavy Chest)', icon: '💪', isRest: false };
-      schedule[1] = { type: 'pull_1', label: 'Pull A (Heavy Back)', icon: '🏋️', isRest: false };
-      schedule[2] = { type: 'legs_1', label: 'Legs A (Quad Dominant)', icon: '🦵', isRest: false };
-      schedule[3] = { type: 'push_2', label: 'Push B (Shoulders & Arms)', icon: '💪', isRest: false };
-      schedule[4] = { type: 'pull_2', label: 'Pull B (Lats & Core)', icon: '🏋️', isRest: false };
-      schedule[5] = { type: 'legs_2', label: 'Legs B (Hamstrings & Glutes)', icon: '🦵', isRest: false };
-      schedule[6] = { type: 'rest', label: 'Full Rest & Recovery', icon: '😴', isRest: true };
+      schedule = [
+        { type: 'push_1', label: 'Push A (Heavy Chest)', icon: '💪', isRest: false },
+        { type: 'pull_1', label: 'Pull A (Heavy Back)', icon: '🏋️', isRest: false },
+        { type: 'legs_1', label: 'Legs A (Quad Dominant)', icon: '🦵', isRest: false },
+        { type: 'push_2', label: 'Push B (Shoulders & Arms)', icon: '💪', isRest: false },
+        { type: 'pull_2', label: 'Pull B (Lats & Core)', icon: '🏋️', isRest: false },
+        { type: 'legs_2', label: 'Legs B (Hamstrings & Glutes)', icon: '🦵', isRest: false },
+        { type: 'rest', label: 'Full Rest & Recovery', icon: '😴', isRest: true },
+      ];
+    }
+  } else if (splitType === 'full_body') {
+    if (daysPerWeek === 3) {
+      schedule = [
+        { type: 'fullbody_a', label: 'Full Body A (Squat + Push)', icon: '🔥', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'fullbody_b', label: 'Full Body B (Hinge + Pull)', icon: '💪', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'fullbody_c', label: 'Full Body C (Athletic Power)', icon: '⚡', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 4) {
+      schedule = [
+        { type: 'fullbody_a', label: 'Full Body A (Push Dominant)', icon: '🔥', isRest: false },
+        { type: 'fullbody_b', label: 'Full Body B (Pull Dominant)', icon: '💪', isRest: false },
+        { type: 'rest', label: 'Mid-Week Active Rest', icon: '😴', isRest: true },
+        { type: 'fullbody_c', label: 'Full Body C (Legs & Core)', icon: '🦵', isRest: false },
+        { type: 'fullbody_d', label: 'Full Body D (Power & Conditioning)', icon: '⚡', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility Walk', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 5) {
+      schedule = [
+        { type: 'fullbody_a', label: 'Full Body A (Squat & Push)', icon: '🔥', isRest: false },
+        { type: 'fullbody_b', label: 'Full Body B (Hinge & Pull)', icon: '💪', isRest: false },
+        { type: 'fullbody_c', label: 'Full Body C (Athletic Power)', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'fullbody_d', label: 'Full Body D (Hypertrophy & Core)', icon: '🔥', isRest: false },
+        { type: 'fullbody_e', label: 'Full Body E (Stamina & Conditioning)', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else {
+      schedule = [
+        { type: 'fullbody_a', label: 'Full Body A (Power & Push)', icon: '🔥', isRest: false },
+        { type: 'fullbody_b', label: 'Full Body B (Hinge & Pull)', icon: '💪', isRest: false },
+        { type: 'fullbody_c', label: 'Full Body C (Legs & Calisthenics)', icon: '⚡', isRest: false },
+        { type: 'fullbody_d', label: 'Full Body D (Upper Hypertrophy)', icon: '🔥', isRest: false },
+        { type: 'fullbody_e', label: 'Full Body E (Total Conditioning)', icon: '💪', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility Walk', icon: '🚶', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    }
+  } else {
+    // Upper / Lower
+    if (daysPerWeek === 3) {
+      schedule = [
+        { type: 'upper_a', label: 'Upper Body A', icon: '💪', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'lower_a', label: 'Lower Body A', icon: '🦵', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'upper_b', label: 'Upper Body B & Core', icon: '💪', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility Walk', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Prep', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 4) {
+      schedule = [
+        { type: 'upper_a', label: 'Upper Body (Push Focus)', icon: '💪', isRest: false },
+        { type: 'lower_a', label: 'Lower Body (Quad & Calves)', icon: '🦵', isRest: false },
+        { type: 'rest', label: 'Mid-Week Active Rest', icon: '😴', isRest: true },
+        { type: 'upper_b', label: 'Upper Body (Pull & Shoulders)', icon: '🏋️', isRest: false },
+        { type: 'lower_b', label: 'Lower Body (Hamstrings & Glutes)', icon: '🦵', isRest: false },
+        { type: 'cardio', label: 'Zone 2 Mobility Walk', icon: '🚶', isRest: true },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else if (daysPerWeek === 5) {
+      schedule = [
+        { type: 'upper_a', label: 'Upper Body (Strength)', icon: '💪', isRest: false },
+        { type: 'lower_a', label: 'Lower Body (Strength)', icon: '🦵', isRest: false },
+        { type: 'upper_b', label: 'Upper Body (Hypertrophy)', icon: '🏋️', isRest: false },
+        { type: 'rest', label: 'Active Rest & Recovery', icon: '😴', isRest: true },
+        { type: 'lower_b', label: 'Lower Body (Hypertrophy)', icon: '🦵', isRest: false },
+        { type: 'athletic_conditioning', label: 'Athletic Conditioning & Core', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
+    } else {
+      schedule = [
+        { type: 'upper_a', label: 'Upper Body A', icon: '💪', isRest: false },
+        { type: 'lower_a', label: 'Lower Body A', icon: '🦵', isRest: false },
+        { type: 'upper_b', label: 'Upper Body B', icon: '💪', isRest: false },
+        { type: 'lower_b', label: 'Lower Body B', icon: '🦵', isRest: false },
+        { type: 'upper_c', label: 'Upper Pump & Core', icon: '💪', isRest: false },
+        { type: 'lower_c', label: 'Lower Conditioning & Core', icon: '⚡', isRest: false },
+        { type: 'rest', label: 'Full Rest & Reset', icon: '😴', isRest: true },
+      ];
     }
   }
 
-  return schedule;
+  return schedule.map((slot, idx) => ({
+    ...slot,
+    day: DAY_NAMES[idx],
+    dayIndex: idx,
+  }));
 }
 
-function applyRepBonus(repsString, bonus) {
+export function applyRepBonus(repsString, bonus) {
   if (repsString === undefined || repsString === null || !bonus) return repsString;
   const str = String(repsString).trim();
   if (/(sec|min|hr|hour)/i.test(str) || /^\d+\s*[sm]$/i.test(str)) {
@@ -502,40 +870,114 @@ function applyRepBonus(repsString, bonus) {
 
 /**
  * Filter and assemble specific exercise list for a workout slot
+ * Scientifically balances volume (4-5 working exercises + warm-up & cool-down)
+ * Avoids redundant movements (e.g. knee push-ups after push-ups)
  */
-function assembleExercises(targetMuscleGroups, equipment, phaseNumber, goal, experience) {
-  const phaseCfg = PHASE_CONFIGS[phaseNumber];
+function assembleExercises(targetMuscleGroups, equipment, phaseNumber, goal, experience, slotIndex = 0) {
+  const phaseCfg = PHASE_CONFIGS[phaseNumber] || PHASE_CONFIGS[1];
   const list = [];
+  const isBoxing = equipment === 'boxing';
 
   // Dynamic warm-up
-  list.push({
-    name: 'Dynamic Warm-Up: Arm Circles 20 reps + Hip Circles 15 reps + Bodyweight Squats 15 reps + Scapular Push-ups 15 reps',
-    duration: '5 min',
-  });
+  if (isBoxing) {
+    list.push({
+      name: 'Boxing Warm-Up: Boxer Bounce & Arm Circles 2 min + Neck Mobility & Hip Rotations 2 min + Shadow Boxing 1 min',
+      duration: '5 min',
+    });
+  } else {
+    list.push({
+      name: 'Dynamic Warm-Up: Arm Circles 20 reps + Hip Circles 15 reps + Bodyweight Squats 15 reps + Scapular Push-ups 15 reps',
+      duration: '5 min',
+    });
+  }
 
-  targetMuscleGroups.forEach(group => {
-    const candidates = getExercisesByFilter({ equipment, muscleGroup: group });
+  const selectedExerciseIds = new Set();
+  const workingExercises = [];
+
+  targetMuscleGroups.forEach((group, groupIdx) => {
+    let candidates = getExercisesByFilter({ equipment, muscleGroup: group });
+
+    // Filter out beginner regressions for intermediate/advanced users
+    if (experience !== 'beginner') {
+      candidates = candidates.filter(c => !c.id.includes('knee_') && !c.id.includes('wall_'));
+    }
+
+    // When full gym is selected, prioritize barbells, cables & machines over pure bodyweight
+    if (equipment === 'full_gym') {
+      candidates.sort((a, b) => {
+        const aScore = a.name.includes('Barbell') ? 4 : (a.name.includes('Cable') || a.name.includes('Machine') ? 3 : (a.name.includes('Dumbbell') ? 2 : 1));
+        const bScore = b.name.includes('Barbell') ? 4 : (b.name.includes('Cable') || b.name.includes('Machine') ? 3 : (b.name.includes('Dumbbell') ? 2 : 1));
+        return bScore - aScore;
+      });
+    }
+
+    // When boxing is selected, prioritize boxing skills and athletic plyo movements over passive floor exercises
+    if (isBoxing) {
+      candidates.sort((a, b) => {
+        const aScore = (a.id.includes('boxing') || a.id.includes('jump_') || a.id.includes('plyo') || a.id.includes('boxer') || a.tier === 'conditioning') ? 2 : 1;
+        const bScore = (b.id.includes('boxing') || b.id.includes('jump_') || b.id.includes('plyo') || b.id.includes('boxer') || b.tier === 'conditioning') ? 2 : 1;
+        return bScore - aScore;
+      });
+    }
+
+    // Filter out already selected in this session
+    candidates = candidates.filter(c => !selectedExerciseIds.has(c.id));
+
+    // Pick 1 primary compound, conditioning, or isolation with rotational index for variety
+    const conditioning = candidates.filter(c => c.tier === 'conditioning');
     const compound = candidates.filter(c => c.tier === 'compound');
     const isolation = candidates.filter(c => c.tier === 'isolation');
 
-    const chosen = compound.slice(0, 2).concat(isolation.slice(0, 1));
-    chosen.forEach(item => {
-      let sets = (item.defaultSets || 3) + phaseCfg.setBonus;
+    const isPrimaryGroup = groupIdx < 2;
+    let chosenForGroup = [];
+
+    if (conditioning.length > 0) {
+      const idx = slotIndex % conditioning.length;
+      chosenForGroup.push(conditioning[idx]);
+    } else if (compound.length > 0) {
+      const idx = slotIndex % compound.length;
+      chosenForGroup.push(compound[idx]);
+      if (isPrimaryGroup && isolation.length > 0 && workingExercises.length + chosenForGroup.length < 4) {
+        const isoIdx = (slotIndex + groupIdx) % isolation.length;
+        chosenForGroup.push(isolation[isoIdx]);
+      }
+    } else if (isolation.length > 0) {
+      const isoIdx = (slotIndex + groupIdx) % isolation.length;
+      chosenForGroup.push(isolation[isoIdx]);
+    }
+
+    chosenForGroup.forEach(item => {
+      if (workingExercises.length >= 5) return; // Strict cap of 5 working exercises per session
+      selectedExerciseIds.add(item.id);
+
+      const isCompound = item.tier === 'compound';
+      let sets = isCompound ? phaseCfg.compoundSets : phaseCfg.isolationSets;
+      let reps = isCompound ? phaseCfg.compoundReps : phaseCfg.isolationReps;
+
+      // Scientific goal-driven volume and rep brackets:
+      if (goal === 'gain') {
+        if (isCompound) {
+          sets = Math.min(4, sets + 1);
+          reps = '6-8';
+        }
+      } else if (goal === 'endurance') {
+        reps = isCompound ? '12-15' : '15-20';
+      }
+
       if (experience === 'beginner' && sets > 3) sets = 3;
-      if (experience === 'intermediate' && sets > 5) sets = 5;
+      if (experience === 'intermediate' && sets > 4) sets = 4;
+      if (experience === 'advanced' && isCompound && sets < 4) sets = 4;
 
-      let reps = item.defaultReps || '10';
-      const repsStr = String(reps);
-      if (goal === 'loss' && !repsStr.includes('sec')) reps = '12-15';
-      if (goal === 'gain' && !repsStr.includes('sec')) reps = '8-10';
-      if (goal === 'endurance' && !repsStr.includes('sec')) reps = '15-20';
-
-      reps = applyRepBonus(reps, phaseCfg.repBonus || 0);
+      // For bodyweight calisthenics, preserve natural high-rep ranges (e.g. 15-20 for squats/lunges)
+      if ((equipment === 'bodyweight' || isBoxing) && item.defaultReps && !item.defaultReps.includes('sec')) {
+        reps = item.defaultReps;
+      }
 
       const entry = {
         id: item.id,
         name: item.name,
         muscleGroup: item.muscleGroup,
+        tier: item.tier || (isCompound ? 'compound' : 'isolation'),
       };
 
       if (item.duration) {
@@ -545,15 +987,25 @@ function assembleExercises(targetMuscleGroups, equipment, phaseNumber, goal, exp
         entry.reps = reps;
       }
 
-      list.push(entry);
+      workingExercises.push(entry);
     });
   });
 
+  // Append working exercises
+  workingExercises.forEach(ex => list.push(ex));
+
   // Cool-down
-  list.push({
-    name: "Cool-Down: Chest & Shoulder Stretch 45s + Hamstring Stretch 60s + Child's Pose 60s + Slow Nasal Breathing 2 min",
-    duration: '5 min',
-  });
+  if (isBoxing) {
+    list.push({
+      name: "Boxer Cool-Down: Shoulder & Tricep Stretch 60s + Hip Flexor Stretch 60s + Child's Pose 60s + Slow Nasal Breathing 2 min",
+      duration: '5 min',
+    });
+  } else {
+    list.push({
+      name: "Cool-Down: Chest & Shoulder Stretch 45s + Hamstring Stretch 60s + Child's Pose 60s + Slow Nasal Breathing 2 min",
+      duration: '5 min',
+    });
+  }
 
   return list;
 }
@@ -567,21 +1019,22 @@ export function generateWorkouts(profile = {}) {
     daysPerWeek = 4,
     equipment = 'dumbbells',
     experience = 'intermediate',
-    goal = 'muscle',
+    goal = 'loss',
   } = profile;
 
+  const isBoxing = equipment === 'boxing' || splitType === 'boxing_conditioning';
   const weeklySchedule = buildWeeklySchedule(splitType, daysPerWeek);
   const workoutPlans = {};
 
   for (let phase = 1; phase <= 4; phase++) {
     workoutPlans[phase] = {};
 
-    weeklySchedule.forEach((daySlot) => {
+    weeklySchedule.forEach((daySlot, slotIdx) => {
       if (daySlot.isRest) {
         workoutPlans[phase][daySlot.type] = {
           title: daySlot.label,
           exercises: [
-            { name: 'Rest & Muscle Recovery - Drink hydration goal, eat protein, sleep 8+ hrs', duration: '' },
+            { name: 'Rest & Muscle Recovery - Drink hydration goal, hit protein, sleep 8+ hrs', duration: '' },
             { name: 'Light Mobility Walk (Optional)', duration: '20-30 min' },
             { name: 'Full Body Static Stretch & Foam Rolling (Optional)', duration: '15 min' },
           ],
@@ -589,24 +1042,57 @@ export function generateWorkouts(profile = {}) {
         return;
       }
 
-      // Determine muscle groups based on day type
       let muscleGroups = [];
-      if (daySlot.type.includes('push')) {
-        muscleGroups = ['Chest', 'Shoulders', 'Arms'];
-      } else if (daySlot.type.includes('pull')) {
-        muscleGroups = ['Back', 'Arms', 'Core'];
-      } else if (daySlot.type.includes('legs') || daySlot.type.includes('lower')) {
-        muscleGroups = ['Legs', 'Core'];
-      } else if (daySlot.type.includes('upper')) {
-        muscleGroups = ['Chest', 'Back', 'Shoulders', 'Arms'];
-      } else if (daySlot.type.includes('boxing')) {
-        muscleGroups = ['Boxing Skills', 'Cardio & Conditioning', 'Core'];
+      const slotType = daySlot.type.toLowerCase();
+
+      if (isBoxing) {
+        // Authentic Boxing & Calisthenics programming
+        if (slotType === 'boxing_upper') {
+          muscleGroups = ['Boxing Skills', 'Chest', 'Arms', 'Core'];
+        } else if (slotType === 'boxing_lower') {
+          muscleGroups = ['Boxing Skills', 'Legs', 'Cardio & Conditioning', 'Core'];
+        } else if (slotType === 'boxing_hiit') {
+          muscleGroups = ['Cardio & Conditioning', 'Boxing Skills', 'Core'];
+        } else if (slotType === 'boxing_pull') {
+          muscleGroups = ['Boxing Skills', 'Back', 'Arms', 'Core'];
+        } else if (slotType === 'boxing_full') {
+          muscleGroups = ['Boxing Skills', 'Chest', 'Legs', 'Core'];
+        } else if (slotType === 'fullbody_a') {
+          muscleGroups = ['Boxing Skills', 'Chest', 'Legs', 'Core'];
+        } else if (slotType === 'fullbody_b') {
+          muscleGroups = ['Cardio & Conditioning', 'Back', 'Legs', 'Core'];
+        } else if (slotType === 'fullbody_c') {
+          muscleGroups = ['Boxing Skills', 'Cardio & Conditioning', 'Chest', 'Core'];
+        } else if (slotType === 'fullbody_d') {
+          muscleGroups = ['Cardio & Conditioning', 'Back', 'Arms', 'Legs'];
+        } else if (slotType === 'fullbody_e') {
+          muscleGroups = ['Boxing Skills', 'Cardio & Conditioning', 'Core'];
+        } else if (slotType.includes('push') || slotType.includes('upper')) {
+          muscleGroups = ['Boxing Skills', 'Chest', 'Shoulders', 'Arms'];
+        } else if (slotType.includes('pull')) {
+          muscleGroups = ['Cardio & Conditioning', 'Back', 'Arms', 'Core'];
+        } else if (slotType.includes('legs') || slotType.includes('lower')) {
+          muscleGroups = ['Cardio & Conditioning', 'Legs', 'Core'];
+        } else {
+          muscleGroups = ['Boxing Skills', 'Chest', 'Legs', 'Core'];
+        }
       } else {
-        // Full body
-        muscleGroups = ['Chest', 'Back', 'Legs', 'Core'];
+        if (slotType.includes('push')) {
+          muscleGroups = ['Chest', 'Shoulders', 'Arms'];
+        } else if (slotType.includes('pull')) {
+          muscleGroups = ['Back', 'Arms', 'Core'];
+        } else if (slotType.includes('legs') || slotType.includes('lower')) {
+          muscleGroups = ['Legs', 'Core'];
+        } else if (slotType.includes('upper')) {
+          muscleGroups = ['Chest', 'Back', 'Shoulders', 'Arms'];
+        } else if (slotType.includes('conditioning')) {
+          muscleGroups = ['Cardio & Conditioning', 'Core', 'Legs'];
+        } else {
+          muscleGroups = ['Chest', 'Back', 'Legs', 'Core'];
+        }
       }
 
-      const exercises = assembleExercises(muscleGroups, equipment, phase, goal, experience);
+      const exercises = assembleExercises(muscleGroups, equipment, phase, goal, experience, daySlot.dayIndex ?? slotIdx);
       workoutPlans[phase][daySlot.type] = {
         title: daySlot.label,
         exercises,
@@ -623,19 +1109,34 @@ export function generateWorkouts(profile = {}) {
 /**
  * Master Plan Generator
  */
-export function generateFullPlan(profile) {
-  const targets = calculateTargets(profile);
+export function generateFullPlan(profile = {}) {
+  const cleanProfile = {
+    weight: 62,
+    height: 175,
+    age: 25,
+    gender: 'male',
+    goal: 'loss',
+    activityLevel: 'moderate',
+    dietPreference: 'high_protein',
+    equipment: 'full_gym',
+    daysPerWeek: 4,
+    splitType: 'upper_lower',
+    experience: 'intermediate',
+    ...profile,
+  };
+
+  const targets = calculateTargets(cleanProfile);
   const dietPlans = generateMeals(
-    profile.goal,
+    cleanProfile.goal,
     targets.trainingCalories,
     targets.restCalories,
     targets.proteinGrams,
-    profile.dietPreference || 'balanced'
+    cleanProfile.dietPreference
   );
-  const { workoutPlans, weeklySchedule } = generateWorkouts(profile);
+  const { workoutPlans, weeklySchedule } = generateWorkouts(cleanProfile);
 
   return {
-    profile,
+    profile: cleanProfile,
     targets,
     dietPlans,
     workoutPlans,

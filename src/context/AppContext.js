@@ -19,27 +19,32 @@ import {
   WORKOUT_PLANS, DIET_PLANS, PHASES as DEFAULT_PHASES,
   DAYS, DAY_TYPES,
 } from '../data/workoutData';
-import { generateFullPlan } from '../utils/planGenerator';
+import {
+  generateFullPlan,
+  getDietPeriodization,
+  PROGRESSION_WAVES,
+  calculateTargets,
+} from '../utils/planGenerator';
 
 const AppContext = createContext(null);
 
-// ── Progressive Overload (per-week within a 4-week phase) ─────────────────────
-// Each phase spans 4 calendar weeks. The workout template is stored per-phase,
-// but every week within that phase must vary in volume/intensity so the user
-// visibly progresses. Weeks 1-3 build up; week 4 is a deload.
-const REP_BONUS_BY_WEEK_IN_PHASE = { 1: 0, 2: 1, 3: 2, 4: 0 };
-const SET_BONUS_BY_WEEK_IN_PHASE = { 1: 0, 2: 0, 3: 1, 4: 0 };
-const PROGRESSION_LABELS = {
+// ── Progressive Overload (Intra-Phase 4-Week Waves) ──────────────────────────
+// Within each 4-week mesocycle:
+// Week 1: Accumulation (Baseline form, RPE 7)
+// Week 2: Progression (+1 rep or +2.5kg, RPE 7.5-8)
+// Week 3: Peak Overload (+1 set on compounds, high effort RPE 8.5-9) -> Aligns with Maintenance Refeed Week!
+// Week 4: Active Deload (-1 set, -30% fatigue dissipation, RPE 6)
+
+export const PROGRESSION_LABELS = {
   1: 'Accumulation',
   2: 'Progression',
-  3: 'Overload',
-  4: 'Deload',
+  3: 'Peak Overload',
+  4: 'Active Deload',
 };
 
 /**
- * Return a new exercise object whose sets/reps have been shifted by the
- * per-week progression rules. Duration-only entries (warm-ups, planks,
- * mobility work) are passed through unchanged.
+ * Return a new exercise object whose sets/reps and guidance tips have been shifted
+ * by the per-week progression wave. Duration-only entries pass through.
  */
 function applyWeekProgression(exercise, weekInPhase) {
   if (!exercise) return exercise;
@@ -47,35 +52,38 @@ function applyWeekProgression(exercise, weekInPhase) {
     return exercise;
   }
 
-  const repBonus = REP_BONUS_BY_WEEK_IN_PHASE[weekInPhase] || 0;
-  const setBonus = SET_BONUS_BY_WEEK_IN_PHASE[weekInPhase] || 0;
-  if (repBonus === 0 && setBonus === 0) return exercise;
-
+  const wave = PROGRESSION_WAVES[weekInPhase] || PROGRESSION_WAVES[1];
   const next = { ...exercise };
 
-  if (typeof exercise.sets === 'number' && setBonus !== 0) {
-    next.sets = Math.max(1, exercise.sets + setBonus);
+  // Progressive Overload:
+  // Week 1 (Accumulation): Base working sets at RPE 7
+  // Week 2 (Progression): Aim for upper rep target or +2.5kg
+  // Week 3 (Peak Overload): +1 set on compounds at RPE 8.5-9 (aligns with 2:1 diet refeed)
+  // Week 4 (Active Deload): -1 set at submaximal RPE 6 to dissipate fatigue
+  if (typeof exercise.sets === 'number') {
+    const isCompound = exercise.tier === 'compound' || (!exercise.tier && exercise.sets >= 3);
+    if (weekInPhase === 3 && isCompound) {
+      next.sets = exercise.sets + 1;
+    } else if (weekInPhase === 4) {
+      next.sets = Math.max(2, exercise.sets - 1);
+    } else {
+      next.sets = exercise.sets;
+    }
   }
 
-  if (typeof exercise.reps === 'string' && repBonus !== 0) {
-    const trimmed = exercise.reps.trim();
-    // Skip time-based reps like "20 sec", "1 min", "45s"
-    const isTimeBased = /(sec|min|hr|hour)/i.test(trimmed) || /^\d+\s*[sm]$/i.test(trimmed);
-    if (!isTimeBased) {
-      const range = trimmed.match(/^(\d+)\s*-\s*(\d+)(\s*\/.*)?$/);
-      if (range) {
-        const lo = Math.max(1, parseInt(range[1], 10) + repBonus);
-        const hi = Math.max(lo, parseInt(range[2], 10) + repBonus);
-        const suffix = range[3] || '';
-        next.reps = `${lo}-${hi}${suffix}`;
-      } else {
-        const single = trimmed.match(/^(\d+)(\s*\/.*)?$/);
-        if (single) {
-          const suffix = single[2] || '';
-          next.reps = `${Math.max(1, parseInt(single[1], 10) + repBonus)}${suffix}`;
-        }
-      }
-    }
+  // Keep standard, recognizable rep ranges (e.g. 10-12, 12-15, 15-20)
+  // Progressive overload is guided via target RPE and overload tips rather than awkward numbers like 13-16
+  next.reps = exercise.reps;
+
+  // Intelligent Progressive Overload Guidance Tip
+  if (weekInPhase === 1) {
+    next.overloadTip = 'Calibrate baseline weight at RPE 7 with clean tempo.';
+  } else if (weekInPhase === 2) {
+    next.overloadTip = 'Target +1 to +2 reps or +2.5kg vs last week (RPE 7.5-8).';
+  } else if (weekInPhase === 3) {
+    next.overloadTip = 'Peak Overload: Push final set to RPE 8.5-9 (Refeed energy!).';
+  } else if (weekInPhase === 4) {
+    next.overloadTip = 'Active Deload: Drop weight by 35% for joint & CNS recovery (RPE 6).';
   }
 
   return next;
@@ -156,12 +164,10 @@ export function AppProvider({ children }) {
           let cp = await getCustomPlan();
           const prof = await getUserProfile();
 
-          // Auto-heal/migrate: if customPlan exists and its Phase 4 was generated under the buggy configuration
+          // Auto-heal/migrate to version 3 plan generator (authentic boxing & calisthenics integration)
           if (cp && prof) {
-            const ph3Exs = cp.workoutPlans?.[3] ? Object.values(cp.workoutPlans[3])[0]?.exercises?.filter(e => typeof e.sets === 'number') : null;
-            const ph4Exs = cp.workoutPlans?.[4] ? Object.values(cp.workoutPlans[4])[0]?.exercises?.filter(e => typeof e.sets === 'number') : null;
-            if (ph3Exs?.length && ph4Exs?.length && ph4Exs[0].sets < ph3Exs[0].sets) {
-              cp = generateFullPlan(prof);
+            if (!cp.weeklySchedule || !cp.weeklySchedule[0]?.day || cp.version !== 3) {
+              cp = { ...generateFullPlan(prof), version: 3 };
               await saveCustomPlan(cp);
             }
           }
@@ -452,7 +458,7 @@ export function AppProvider({ children }) {
   }, [loadWeightData]);
 
   const updateUserProfile = useCallback(async (newProfile) => {
-    const fullPlan = generateFullPlan(newProfile);
+    const fullPlan = { ...generateFullPlan(newProfile), version: 3 };
     await saveUserProfile(newProfile);
     await saveCustomPlan(fullPlan);
     const goalText = newProfile.goalTitle || newProfile.goal || '';
@@ -620,6 +626,7 @@ export function AppProvider({ children }) {
   const getEffectiveWorkout = useCallback((week, day) => {
     const phase = getPhase(week);
     const weekInPhase = ((week - 1) % 4) + 1; // 1..4 within the current phase
+    const wave = PROGRESSION_WAVES[weekInPhase] || PROGRESSION_WAVES[1];
     const progress = (exs) => (exs || []).map(ex => applyWeekProgression(ex, weekInPhase));
 
     if (customPlan?.weeklySchedule && customPlan?.workoutPlans) {
@@ -637,6 +644,7 @@ export function AppProvider({ children }) {
             dayIcon: daySlot.icon,
             weekInPhase,
             progressionLabel: PROGRESSION_LABELS[weekInPhase],
+            progressionWave: wave,
           };
         }
       }
@@ -653,6 +661,7 @@ export function AppProvider({ children }) {
           dayType,
           weekInPhase,
           progressionLabel: PROGRESSION_LABELS[weekInPhase],
+          progressionWave: wave,
         };
       }
     }
@@ -664,20 +673,75 @@ export function AppProvider({ children }) {
       dayType: getDayType(day),
       weekInPhase,
       progressionLabel: PROGRESSION_LABELS[weekInPhase],
+      progressionWave: wave,
     };
   }, [customPlan]);
 
-  const getEffectiveDiet = useCallback((dayIndex) => {
+  const getEffectiveDiet = useCallback((dayIndex, targetWeek = currentWeek) => {
     let isRest = isRestDay(dayIndex);
     if (customPlan?.weeklySchedule && customPlan.weeklySchedule[dayIndex]) {
       isRest = !!customPlan.weeklySchedule[dayIndex].isRest;
     }
+
+    const activeGoal = userProfile?.goal || customPlan?.profile?.goal || 'loss';
+    const periodization = getDietPeriodization(targetWeek || currentWeek, activeGoal);
+    const isMaintenance = periodization.isMaintenance;
+
+    const baseTargets = customPlan?.targets || calculateTargets(userProfile || { weight: 62, goal: activeGoal });
+    const activeTargets = isMaintenance
+      ? (baseTargets.maintenance || baseTargets.deficit || baseTargets)
+      : (baseTargets.deficit || baseTargets);
+
+    let activePlan;
     if (customPlan?.dietPlans) {
       const planKey = isRest ? 'rest' : 'training';
-      return customPlan.dietPlans[planKey] || (isRest ? DIET_PLANS.rest : DIET_PLANS.training);
+      activePlan = customPlan.dietPlans[planKey] || (isRest ? DIET_PLANS.rest : DIET_PLANS.training);
+    } else {
+      activePlan = isRest ? DIET_PLANS.rest : DIET_PLANS.training;
     }
-    return isRest ? DIET_PLANS.rest : DIET_PLANS.training;
-  }, [customPlan]);
+
+    // Scale meal items slightly if in maintenance refeed week (+25% complex carbs)
+    const carbScale = isMaintenance ? 1.25 : 1.0;
+    const enrichedMeals = (activePlan.meals || []).map(meal => ({
+      ...meal,
+      items: (meal.items || []).map(item => {
+        if (typeof item === 'object' && item !== null) {
+          return {
+            ...item,
+            calories: isMaintenance ? Math.round(item.calories * carbScale) : item.calories,
+            carbs: isMaintenance && item.carbs ? Math.round(item.carbs * carbScale) : item.carbs,
+            fiber: item.fiber !== undefined ? item.fiber : Math.round(((item.calories || 200) / 1000) * 14 * 10) / 10,
+          };
+        }
+        return item;
+      }),
+    }));
+
+    return {
+      ...activePlan,
+      meals: enrichedMeals,
+      periodization,
+      activeTargets,
+      targets: {
+        ...activePlan.targets,
+        calories: {
+          min: Math.round(activeTargets.calories - 50),
+          max: Math.round(activeTargets.calories + 50),
+          target: activeTargets.calories,
+          unit: 'kcal/day',
+        },
+        protein: {
+          min: Math.round(activeTargets.protein - 5),
+          max: Math.round(activeTargets.protein + 10),
+          target: activeTargets.protein,
+          unit: 'g/day',
+        },
+        carbs: { target: activeTargets.carbs, unit: 'g/day' },
+        fats: { target: activeTargets.fats, unit: 'g/day' },
+        fiber: { target: activeTargets.fiber, unit: 'g/day' },
+      },
+    };
+  }, [customPlan, userProfile, currentWeek]);
 
   const getEffectivePhases = useCallback(() => {
     return customPlan?.phases || DEFAULT_PHASES;

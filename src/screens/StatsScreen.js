@@ -612,7 +612,7 @@ export default function StatsScreen() {
                   <Ionicons name="restaurant" size={17} color={THEME.orange} />
                   <Text style={styles.cardSectionTitle}>Nutrition & Daily Targets</Text>
                 </View>
-                <Text style={styles.pillTagText}>Daily Fuel</Text>
+                <Text style={styles.pillTagText}>2:1 Periodization</Text>
               </View>
 
               <View style={styles.nutriGrid}>
@@ -627,21 +627,31 @@ export default function StatsScreen() {
                 <View style={styles.nutriTileDivider} />
 
                 <View style={styles.nutriTile}>
-                  <Text style={[styles.nutriTileVal, { color: '#60a5fa' }]}>
-                    {nutritionSummary.avgGlasses}
+                  <Text style={[styles.nutriTileVal, { color: THEME.primary }]}>
+                    {customPlan?.targets?.proteinGrams || 93}g
                   </Text>
-                  <Text style={styles.nutriTileLabel}>Avg Glasses/Day</Text>
-                  <Text style={styles.nutriTileSub}>Goal: {customPlan?.targets?.waterGlasses || 12}</Text>
+                  <Text style={styles.nutriTileLabel}>Daily Protein</Text>
+                  <Text style={styles.nutriTileSub}>1.5g / kg</Text>
                 </View>
 
                 <View style={styles.nutriTileDivider} />
 
                 <View style={styles.nutriTile}>
-                  <Text style={[styles.nutriTileVal, { color: THEME.neon }]}>
-                    {customPlan?.targets?.proteinGrams || 140}g
+                  <Text style={[styles.nutriTileVal, { color: THEME.fiber }]}>
+                    {customPlan?.targets?.fiberGrams || 21}g
                   </Text>
-                  <Text style={styles.nutriTileLabel}>Protein Goal</Text>
-                  <Text style={styles.nutriTileSub}>Daily target</Text>
+                  <Text style={styles.nutriTileLabel}>Daily Fiber</Text>
+                  <Text style={styles.nutriTileSub}>14g / 1k kcal</Text>
+                </View>
+
+                <View style={styles.nutriTileDivider} />
+
+                <View style={styles.nutriTile}>
+                  <Text style={[styles.nutriTileVal, { color: '#60a5fa' }]}>
+                    {nutritionSummary.avgGlasses}
+                  </Text>
+                  <Text style={styles.nutriTileLabel}>Avg Water</Text>
+                  <Text style={styles.nutriTileSub}>Goal: {customPlan?.targets?.waterGlasses || 12}</Text>
                 </View>
               </View>
             </View>
@@ -650,7 +660,7 @@ export default function StatsScreen() {
             <View style={styles.card}>
               <View style={styles.cardHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="star" size={17} color={THEME.amber} />
+                  <Ionicons name="star" size={17} color={THEME.orange} />
                   <Text style={styles.cardSectionTitle}>Weekly Reflections</Text>
                 </View>
                 <Text style={styles.pillTagText}>{pastReviews.length} Reviews</Text>
@@ -799,7 +809,7 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     padding: SPACING.md,
-    paddingBottom: 120,
+    paddingBottom: 130,
   },
   contentTablet: {
     maxWidth: 720,

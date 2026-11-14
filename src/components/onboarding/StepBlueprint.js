@@ -84,13 +84,13 @@ export default function StepBlueprint({
               ]}
             >
               <View style={styles.tileHeader}>
-                <Text style={[styles.tileDay, !dayItem.isRest && { color: THEME.neon }]}>
+                <Text style={[styles.tileDay, !dayItem.isRest && { color: THEME.primary }]}>
                   {DAYS[idx] || dayItem.dayName || `Day ${idx + 1}`}
                 </Text>
                 <Ionicons
                   name={dayIconFor(dayItem)}
                   size={16}
-                  color={dayItem.isRest ? THEME.textMuted : THEME.neon}
+                  color={dayItem.isRest ? THEME.textMuted : THEME.primary}
                 />
               </View>
               <Text style={[styles.tileTitle, dayItem.isRest && styles.tileTitleRest]} numberOfLines={1}>

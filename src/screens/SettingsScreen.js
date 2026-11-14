@@ -316,8 +316,12 @@ export default function SettingsScreen({ navigation }) {
                 value={`${customPlan.targets.trainingCalories} kcal (Rest: ${customPlan.targets.restCalories} kcal)`}
               />
               <InfoRow
+                label="Nutrition Strategy"
+                value="2:1 Periodization (2 Wks Deficit · 1 Wk Refeed)"
+              />
+              <InfoRow
                 label="Target Macros"
-                value={`P: ${customPlan.targets.proteinGrams}g · C: ${customPlan.targets.carbGrams}g · F: ${customPlan.targets.fatGrams}g`}
+                value={`P: ${customPlan.targets.proteinGrams}g · C: ${Math.round(customPlan.targets.carbGrams)}g · F: ${customPlan.targets.fatGrams}g · Fib: ${customPlan.targets.fiberGrams || 21}g`}
               />
               <InfoRow
                 label="Recommended Water"
@@ -588,7 +592,7 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4, marginRight: 8 },
   screenTitle: { flex: 1, color: THEME.text, fontSize: FONTS.lg, fontWeight: 'bold', textAlign: 'center' },
-  content: { padding: SPACING.md, paddingBottom: 110 },
+  content: { padding: SPACING.md, paddingBottom: 130 },
   contentTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
   section: {
     backgroundColor: THEME.card,

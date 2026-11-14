@@ -15,14 +15,16 @@ export default function StepNutrition({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }
 
-  const trainingCals = computedTargets?.trainingCalories || 2200;
+  const trainingCals = computedTargets?.trainingCalories || 1500;
+  const fiberGrams = computedTargets?.fiberGrams || 21;
+  const maintenanceCals = computedTargets?.maintenance?.calories || 1920;
 
   return (
     <View>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Dietary Style & Macros</Text>
+        <Text style={styles.cardTitle}>Dietary Style & Preference</Text>
         <Text style={styles.cardSub}>
-          Meal suggestions and protein targets adapt to your nutritional choices.
+          Meal suggestions calibrate to your nutritional preferences.
         </Text>
 
         <View style={styles.dietList}>
@@ -33,7 +35,7 @@ export default function StepNutrition({
                 key={dp.id}
                 style={[
                   styles.dietItem,
-                  isSelected && { borderColor: activeGoalConfig.color, backgroundColor: activeGoalConfig.color + '15' },
+                  isSelected && { borderColor: activeGoalConfig.color, backgroundColor: activeGoalConfig.color + '14' },
                 ]}
                 onPress={() => {
                   triggerHaptic();
@@ -47,7 +49,7 @@ export default function StepNutrition({
                   <Text style={styles.dietDesc}>{dp.desc}</Text>
                 </View>
                 {isSelected && (
-                  <Ionicons name="checkmark-circle" size={20} color={activeGoalConfig.color} />
+                  <Ionicons name="checkmark-circle" size={18} color={activeGoalConfig.color} />
                 )}
               </TouchableOpacity>
             );
@@ -55,62 +57,72 @@ export default function StepNutrition({
         </View>
       </View>
 
-      {/* Daily Caloric & Macro Breakdown Card */}
-      <View style={[styles.card, { borderColor: activeGoalConfig.color + '66' }]}>
-        <Text style={styles.cardTitle}>Target Macro Distribution</Text>
-        <Text style={styles.cardSub}>Calibrated for your {activeGoalConfig.title.toLowerCase()} plan:</Text>
+      {/* 2:1 Periodization Protocol Highlight */}
+      <View style={[styles.card, { borderColor: THEME.primary + '44' }]}>
+        <View style={styles.protocolHeader}>
+          <View style={styles.protocolBadge}>
+            <Text style={styles.protocolBadgeText}>RECOMMENDED</Text>
+          </View>
+          <Text style={styles.protocolTitle}>2:1 Diet Periodization</Text>
+        </View>
+        <Text style={styles.cardSub}>
+          2 weeks on fat loss deficit (1500 kcal) followed by 1 week at maintenance (1920 kcal) to preserve metabolic rate, hormones, and athletic energy.
+        </Text>
 
+        {/* 4 Macro Grid */}
         <View style={styles.macroCardGrid}>
-          <View style={[styles.macroBox, { borderColor: THEME.orange + '44' }]}>
-            <Text style={[styles.macroVal, { color: THEME.orange }]}>
+          <View style={[styles.macroBox, { borderColor: THEME.primary + '44' }]}>
+            <Text style={[styles.macroVal, { color: THEME.primary }]}>
               {computedTargets.proteinGrams}g
             </Text>
             <Text style={styles.macroLabel}>Protein</Text>
-            <Text style={styles.macroSub}>
-              {Math.round((computedTargets.proteinGrams * 4 / trainingCals) * 100)}% kcal
-            </Text>
+            <Text style={styles.macroSub}>1.5g / kg</Text>
           </View>
 
-          <View style={[styles.macroBox, { borderColor: THEME.cyan + '44' }]}>
-            <Text style={[styles.macroVal, { color: THEME.cyan }]}>
-              {computedTargets.carbGrams}g
+          <View style={[styles.macroBox, { borderColor: THEME.orange + '44' }]}>
+            <Text style={[styles.macroVal, { color: THEME.orange }]}>
+              {Math.round(computedTargets.carbGrams)}g
             </Text>
             <Text style={styles.macroLabel}>Carbs</Text>
-            <Text style={styles.macroSub}>
-              {Math.round((computedTargets.carbGrams * 4 / trainingCals) * 100)}% kcal
-            </Text>
+            <Text style={styles.macroSub}>Energy fuel</Text>
           </View>
 
-          <View style={[styles.macroBox, { borderColor: THEME.neon + '44' }]}>
-            <Text style={[styles.macroVal, { color: THEME.neon }]}>
+          <View style={[styles.macroBox, { borderColor: THEME.emerald + '44' }]}>
+            <Text style={[styles.macroVal, { color: THEME.emerald }]}>
               {computedTargets.fatGrams}g
             </Text>
             <Text style={styles.macroLabel}>Fats</Text>
-            <Text style={styles.macroSub}>
-              {Math.round((computedTargets.fatGrams * 9 / trainingCals) * 100)}% kcal
+            <Text style={styles.macroSub}>0.7g / kg</Text>
+          </View>
+
+          <View style={[styles.macroBox, { borderColor: THEME.fiber + '44' }]}>
+            <Text style={[styles.macroVal, { color: THEME.fiber }]}>
+              {fiberGrams}g
             </Text>
+            <Text style={styles.macroLabel}>Fiber</Text>
+            <Text style={styles.macroSub}>14g/1k kcal</Text>
           </View>
         </View>
 
         <View style={styles.caloriesBanner}>
           <View>
-            <Text style={styles.calBannerLabel}>Training Day Intake</Text>
-            <Text style={[styles.calBannerVal, { color: activeGoalConfig.color }]}>
-              {computedTargets.trainingCalories} kcal
+            <Text style={styles.calBannerLabel}>Deficit Weeks (1 & 2)</Text>
+            <Text style={[styles.calBannerVal, { color: THEME.orange }]}>
+              {trainingCals} kcal
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.calBannerLabel}>Rest Day Intake</Text>
-            <Text style={styles.calBannerRestVal}>
-              {computedTargets.restCalories} kcal
+            <Text style={styles.calBannerLabel}>Maintenance Week (3)</Text>
+            <Text style={[styles.calBannerVal, { color: THEME.maintenance }]}>
+              {maintenanceCals} kcal
             </Text>
           </View>
         </View>
 
         <View style={styles.waterBanner}>
-          <Ionicons name="water-outline" size={18} color={THEME.cyan} />
+          <Ionicons name="water-outline" size={16} color={THEME.primary} />
           <Text style={styles.waterBannerText}>
-            Recommended Hydration: <Text style={{ color: THEME.cyan, fontWeight: 'bold' }}>{computedTargets.waterLiters}L</Text> ({computedTargets.waterGlasses} glasses daily)
+            Target Hydration: <Text style={{ color: THEME.primary, fontWeight: '700' }}>{computedTargets.waterLiters}L</Text> ({computedTargets.waterGlasses} glasses daily)
           </Text>
         </View>
       </View>
@@ -122,22 +134,22 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: THEME.card,
     borderRadius: RADII.lg,
-    padding: SPACING.lg,
+    padding: SPACING.md,
     marginBottom: SPACING.md,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
     ...SHADOWS.sm,
   },
   cardTitle: {
     color: THEME.text,
-    fontSize: FONTS.lg,
-    fontWeight: '800',
+    fontSize: FONTS.md,
+    fontWeight: '700',
     marginBottom: 4,
   },
   cardSub: {
     color: THEME.textSecondary,
-    fontSize: FONTS.sm,
-    lineHeight: 20,
+    fontSize: FONTS.xs,
+    lineHeight: 18,
     marginBottom: SPACING.md,
   },
   dietList: {
@@ -148,88 +160,106 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: THEME.panel,
     borderRadius: RADII.md,
-    padding: SPACING.md,
-    borderWidth: 1.5,
-    borderColor: THEME.border,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: THEME.cardBorder,
   },
   dietTitle: {
     color: THEME.text,
-    fontSize: FONTS.md,
+    fontSize: FONTS.sm,
     fontWeight: '700',
     marginBottom: 2,
   },
   dietDesc: {
     color: THEME.textSecondary,
-    fontSize: FONTS.xs,
+    fontSize: 11,
   },
+
+  protocolHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  protocolBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADII.xs,
+    backgroundColor: THEME.primary + '18',
+  },
+  protocolBadgeText: {
+    color: THEME.primary,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  protocolTitle: {
+    color: THEME.text,
+    fontSize: FONTS.md,
+    fontWeight: '700',
+  },
+
   macroCardGrid: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    gap: 8,
     marginBottom: SPACING.md,
   },
   macroBox: {
     flex: 1,
-    backgroundColor: THEME.panel,
-    borderRadius: RADII.md,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xs,
-    alignItems: 'center',
+    backgroundColor: THEME.surfaceSubtle,
+    borderRadius: RADII.sm,
+    padding: 8,
     borderWidth: 1,
+    alignItems: 'center',
   },
   macroVal: {
-    fontSize: FONTS.lg,
+    fontSize: 14,
     fontWeight: '800',
+    marginBottom: 2,
   },
   macroLabel: {
-    color: THEME.text,
-    fontSize: FONTS.xs,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  macroSub: {
     color: THEME.textSecondary,
     fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  macroSub: {
+    color: THEME.textMuted,
+    fontSize: 9,
     marginTop: 2,
   },
+
   caloriesBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     backgroundColor: THEME.panel,
     borderRadius: RADII.md,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.borderSubtle,
+    marginBottom: 10,
   },
   calBannerLabel: {
     color: THEME.textSecondary,
-    fontSize: FONTS.xs,
+    fontSize: 10,
     fontWeight: '600',
     marginBottom: 2,
   },
   calBannerVal: {
-    fontSize: FONTS.lg,
+    fontSize: 16,
     fontWeight: '800',
   },
-  calBannerRestVal: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.md,
-    fontWeight: '700',
-  },
+
   waterBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: THEME.cyan + '12',
-    borderRadius: RADII.md,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: THEME.cyan + '33',
+    paddingTop: 8,
   },
   waterBannerText: {
     color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-    flex: 1,
+    fontSize: 11,
   },
 });

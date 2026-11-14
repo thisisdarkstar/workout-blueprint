@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   try {
@@ -17,7 +17,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 function allDoneCount(meal, completions) {
-  return meal.items.filter((_, i) => completions[`${meal.id}-${i}`]?.completed === 1).length;
+  return (meal.items || []).filter((_, i) => completions[`${meal.id}-${i}`]?.completed === 1).length;
 }
 
 function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
@@ -26,8 +26,8 @@ function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
   useEffect(() => {
     Animated.spring(scaleAnim, {
       toValue: done ? 1 : 0,
-      friction: 5,
-      tension: 90,
+      friction: 6,
+      tension: 100,
       useNativeDriver: true,
     }).start();
   }, [done]);
@@ -37,6 +37,7 @@ function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
   const portion = isObj ? item.portion : null;
   const calories = isObj ? item.calories : null;
   const protein = isObj ? item.protein : null;
+  const fiber = isObj ? item.fiber : null;
 
   return (
     <TouchableOpacity
@@ -46,7 +47,7 @@ function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
     >
       <View style={[styles.checkbox, done && styles.checkboxDone]}>
         <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-          <Ionicons name="checkmark" size={12} color={THEME.background} />
+          <Ionicons name="checkmark" size={12} color="#090a0f" />
         </Animated.View>
       </View>
 
@@ -57,13 +58,13 @@ function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
             <View style={styles.macroPill}>
               {calories != null && <Text style={styles.macroPillCal}>{calories} kcal</Text>}
               {protein != null && <Text style={styles.macroPillPro}>{protein}g P</Text>}
+              {fiber != null && fiber > 0 && <Text style={styles.macroPillFib}>{fiber}g Fib</Text>}
             </View>
           )}
         </View>
 
         {portion && (
           <View style={styles.portionRow}>
-            <Text style={styles.portionIcon}>🥄</Text>
             <Text style={[styles.portionText, done && styles.portionTextDone]}>{portion}</Text>
           </View>
         )}
@@ -72,19 +73,18 @@ function MealCheckboxRow({ item, index, mealId, done, onToggle }) {
   );
 }
 
-function MealItem({ meal }) {
+export default function MealItem({ meal }) {
   const { mealCompletions, toggleMeal } = useApp();
-  const [expanded, setExpanded] = useState(allDoneCount(meal, mealCompletions) < meal.items.length);
+  const [expanded, setExpanded] = useState(allDoneCount(meal, mealCompletions) < (meal.items || []).length);
   const chevronAnim = useRef(new Animated.Value(expanded ? 1 : 0)).current;
 
-  const completedCount = meal.items.filter((_, i) => {
+  const completedCount = (meal.items || []).filter((_, i) => {
     const key = `${meal.id}-${i}`;
     return mealCompletions[key]?.completed === 1;
   }).length;
 
-  const allDone = completedCount === meal.items.length && meal.items.length > 0;
-
-  const pctVal = meal.items.length > 0 ? (completedCount / meal.items.length) * 100 : 0;
+  const allDone = completedCount === (meal.items || []).length && (meal.items || []).length > 0;
+  const pctVal = (meal.items || []).length > 0 ? (completedCount / meal.items.length) * 100 : 0;
   const animWidth = useRef(new Animated.Value(pctVal)).current;
 
   useEffect(() => {
@@ -97,7 +97,7 @@ function MealItem({ meal }) {
     let cCal = 0;
     let cPro = 0;
 
-    meal.items.forEach((item, i) => {
+    (meal.items || []).forEach((item, i) => {
       const isObj = typeof item === 'object' && item !== null;
       const cal = isObj ? item.calories || 0 : 0;
       const pro = isObj ? item.protein || 0 : 0;
@@ -118,10 +118,12 @@ function MealItem({ meal }) {
   }, [meal, mealCompletions]);
 
   function toggleExpand() {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    try {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    } catch (e) {}
     Animated.timing(chevronAnim, {
       toValue: expanded ? 0 : 1,
-      duration: 250,
+      duration: 200,
       useNativeDriver: true,
     }).start();
     setExpanded(e => !e);
@@ -143,10 +145,10 @@ function MealItem({ meal }) {
             {(totalCals > 0 || totalPro > 0) && (
               <View style={styles.suggestedBadgeRow}>
                 {totalCals > 0 && (
-                  <Text style={styles.suggestedCal}>🔥 ~{totalCals} kcal</Text>
+                  <Text style={styles.suggestedCal}>~{totalCals} kcal</Text>
                 )}
                 {totalPro > 0 && (
-                  <Text style={styles.suggestedPro}>🥩 ~{totalPro}g protein</Text>
+                  <Text style={styles.suggestedPro}>· ~{totalPro}g protein</Text>
                 )}
               </View>
             )}
@@ -154,43 +156,48 @@ function MealItem({ meal }) {
         </View>
 
         <View style={styles.headerRight}>
-          <View style={styles.counterBadge}>
-            <Text style={styles.counter}>
-              {completedCount}/{meal.items.length}
+          <View style={[styles.counterBadge, allDone && styles.counterBadgeDone]}>
+            <Text style={[styles.counter, allDone && styles.counterDone]}>
+              {completedCount}/{(meal.items || []).length}
             </Text>
           </View>
           <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-            <Ionicons name="chevron-down" size={18} color={THEME.textSecondary} />
+            <Ionicons name="chevron-down" size={16} color={THEME.textMuted} />
           </Animated.View>
         </View>
       </TouchableOpacity>
 
-      {/* Progress bar */}
+      {/* Modern thin progress track */}
       <View style={styles.progressTrack}>
         <Animated.View
           style={[
             styles.progressFill,
             { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) },
-            allDone && { backgroundColor: THEME.neon },
+            allDone && { backgroundColor: THEME.emerald },
           ]}
         />
       </View>
 
-      {/* Real-time consumed vs target text */}
+      {/* Real-time logged vs target */}
       {totalCals > 0 && (
         <View style={styles.consumedBar}>
           <Text style={styles.consumedText}>
-            Logged: <Text style={{ color: THEME.neon, fontWeight: '700' }}>{consumedCals}</Text> / {totalCals} kcal
-            {totalPro > 0 && ` · ${consumedPro} / ${totalPro}g protein`}
+            Logged: <Text style={{ color: THEME.text, fontWeight: '700' }}>{consumedCals}</Text> / {totalCals} kcal
+            {totalPro > 0 && ` · ${consumedPro}g protein`}
           </Text>
-          {allDone && <Text style={styles.allDoneBadge}>✓ Meal Complete</Text>}
+          {allDone && (
+            <View style={styles.allDonePill}>
+              <Ionicons name="checkmark" size={11} color={THEME.emerald} />
+              <Text style={styles.allDoneText}>Complete</Text>
+            </View>
+          )}
         </View>
       )}
 
-      {/* Items — collapsible */}
+      {/* Items list */}
       {expanded && (
         <View style={styles.itemsList}>
-          {meal.items.map((item, i) => {
+          {(meal.items || []).map((item, i) => {
             const key = `${meal.id}-${i}`;
             const done = mealCompletions[key]?.completed === 1;
             return (
@@ -216,14 +223,15 @@ function MealItem({ meal }) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: THEME.card,
-    borderRadius: 14,
+    borderRadius: RADII.lg,
     padding: SPACING.md,
     marginBottom: SPACING.sm,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.cardBorder,
+    ...SHADOWS.sm,
   },
   containerDone: {
-    borderColor: THEME.neon + '44',
+    borderColor: THEME.cardBorder,
     backgroundColor: THEME.panel,
   },
   header: {
@@ -238,99 +246,112 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   icon: {
-    fontSize: 24,
+    fontSize: 22,
   },
   mealLabel: {
     color: THEME.text,
     fontSize: FONTS.md,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
   suggestedBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
     marginTop: 2,
   },
   suggestedCal: {
-    color: THEME.orange,
-    fontSize: FONTS.xs,
-    fontWeight: '600',
+    color: THEME.textMuted,
+    fontSize: 11,
+    fontWeight: '500',
   },
   suggestedPro: {
-    color: THEME.cyan,
-    fontSize: FONTS.xs,
-    fontWeight: '600',
+    color: THEME.textMuted,
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   counterBadge: {
-    backgroundColor: THEME.panel,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: THEME.border,
+    paddingVertical: 2,
+    borderRadius: RADII.pill,
+    backgroundColor: THEME.surfaceHighlight,
+  },
+  counterBadgeDone: {
+    backgroundColor: THEME.emerald + '18',
   },
   counter: {
     color: THEME.textSecondary,
-    fontSize: FONTS.xs,
+    fontSize: 11,
     fontWeight: '700',
   },
+  counterDone: {
+    color: THEME.emerald,
+  },
   progressTrack: {
-    height: 5,
-    backgroundColor: THEME.border,
-    borderRadius: 3,
-    marginBottom: 6,
+    height: 3,
+    backgroundColor: THEME.surfaceHighlight,
+    borderRadius: 1.5,
     overflow: 'hidden',
+    marginVertical: 4,
   },
   progressFill: {
     height: '100%',
-    backgroundColor: THEME.emerald,
-    borderRadius: 2,
+    backgroundColor: THEME.primary,
+    borderRadius: 1.5,
   },
   consumedBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginTop: 6,
+    paddingBottom: 2,
   },
   consumedText: {
-    color: THEME.textMuted,
+    color: THEME.textSecondary,
     fontSize: 11,
   },
-  allDoneBadge: {
+  allDonePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  allDoneText: {
     color: THEME.emerald,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   itemsList: {
-    marginTop: 4,
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: THEME.borderSubtle,
+    paddingTop: 8,
   },
   item: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    gap: 10,
+    gap: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: RADII.sm,
   },
   itemDoneBg: {
-    opacity: 0.8,
+    opacity: 0.7,
   },
   checkbox: {
     width: 20,
     height: 20,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: THEME.borderLight,
+    borderColor: THEME.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    marginTop: 1,
   },
   checkboxDone: {
     backgroundColor: THEME.emerald,
@@ -341,8 +362,10 @@ const styles = StyleSheet.create({
   },
   itemNameRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   itemText: {
     color: THEME.text,
@@ -356,35 +379,26 @@ const styles = StyleSheet.create({
   },
   macroPill: {
     flexDirection: 'row',
-    gap: 4,
-    marginLeft: 6,
+    alignItems: 'center',
+    gap: 6,
   },
   macroPillCal: {
-    backgroundColor: THEME.orange + '22',
     color: THEME.orange,
     fontSize: 10,
-    fontWeight: '700',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
+    fontWeight: '600',
   },
   macroPillPro: {
-    backgroundColor: THEME.cyan + '22',
-    color: THEME.cyan,
+    color: THEME.primary,
     fontSize: 10,
-    fontWeight: '700',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
+    fontWeight: '600',
+  },
+  macroPillFib: {
+    color: THEME.fiber,
+    fontSize: 10,
+    fontWeight: '600',
   },
   portionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  portionIcon: {
-    fontSize: 11,
+    marginTop: 3,
   },
   portionText: {
     color: THEME.textSecondary,
@@ -394,5 +408,3 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
   },
 });
-
-export default React.memo(MealItem);

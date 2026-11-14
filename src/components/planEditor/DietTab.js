@@ -229,6 +229,26 @@ export default function DietTab({ dietPlans, setDietPlans }) {
               onChangeMax={v => updateTarget('protein', 'max', v)}
             />
           )}
+          {plan.targets.carbs && (
+            <TargetRow
+              label="Carbs"
+              min={plan.targets.carbs.min || Math.round(plan.targets.carbs.target || 184)}
+              max={plan.targets.carbs.max || Math.round(plan.targets.carbs.target || 184)}
+              unit="g"
+              onChangeMin={v => updateTarget('carbs', 'min', v)}
+              onChangeMax={v => updateTarget('carbs', 'max', v)}
+            />
+          )}
+          {plan.targets.fiber && (
+            <TargetRow
+              label="Fiber"
+              min={plan.targets.fiber.min || Math.round(plan.targets.fiber.target || 21)}
+              max={plan.targets.fiber.max || Math.round(plan.targets.fiber.target || 21)}
+              unit="g"
+              onChangeMin={v => updateTarget('fiber', 'min', v)}
+              onChangeMax={v => updateTarget('fiber', 'max', v)}
+            />
+          )}
           {plan.targets.water && (
             <TargetRow
               label="Water"

@@ -76,7 +76,7 @@ export default function WeightTracker({ compact = false }) {
         remaining: '0',
         achieved: (currentWeight - startingWeight).toFixed(1),
         label: `Current: ${currentWeight} kg (Targeting athletic definition)`,
-        color: THEME.neon,
+        color: THEME.primary,
       };
     }
   }, [goalType, currentWeight, startingWeight, targetChangeKg]);

@@ -101,6 +101,7 @@ export default function RegeneratePlanModal({
       protein: previewTargets.proteinGrams,
       carbs: previewTargets.carbGrams,
       fats: previewTargets.fatGrams,
+      fiber: previewTargets.fiberGrams,
       water: previewTargets.waterLiters,
       bmi: previewBMI.bmi,
       bmiLabel: previewBMI.label,

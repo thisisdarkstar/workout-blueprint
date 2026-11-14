@@ -236,17 +236,24 @@ export default function WorkoutScreen() {
               <Text style={styles.heroWorkoutTitle} numberOfLines={1}>
                 {isRest ? 'Rest & Recovery' : (workout?.title || 'Workout')}
               </Text>
-              <Text style={styles.heroSubtitle}>
-                {workout?.progressionLabel
-                  ? `Week ${currentWeek} · ${workout.progressionLabel}`
-                  : `Week ${currentWeek} · ${DAYS[currentDay]}`}
-              </Text>
+              <View style={styles.heroMetaRow}>
+                <Text style={styles.heroSubtitle}>
+                  Week {currentWeek} · {DAYS[currentDay]}
+                </Text>
+                {workout?.progressionWave && (
+                  <View style={[styles.wavePill, { backgroundColor: phaseColor + '18' }]}>
+                    <Text style={[styles.wavePillText, { color: phaseColor }]}>
+                      {workout.progressionWave.label} · {workout.progressionWave.rpe}
+                    </Text>
+                  </View>
+                )}
+              </View>
             </View>
 
             {streak > 0 && (
               <View style={styles.streakBadge}>
                 <Ionicons name="flame" size={13} color={THEME.orange} />
-                <Text style={styles.streakBadgeText}>{streak}d streak</Text>
+                <Text style={styles.streakBadgeText}>{streak}d</Text>
               </View>
             )}
           </View>
@@ -272,13 +279,13 @@ export default function WorkoutScreen() {
 
                 {completedCount < totalCount ? (
                   <TouchableOpacity style={styles.completeAllChip} onPress={completeAll} activeOpacity={0.7}>
-                    <Ionicons name="checkmark-done" size={13} color={THEME.neon} />
-                    <Text style={styles.completeAllText}>All Done</Text>
+                    <Ionicons name="checkmark-done" size={13} color={THEME.primary} />
+                    <Text style={styles.completeAllText}>Complete All</Text>
                   </TouchableOpacity>
                 ) : (
                   <View style={styles.allDoneBadge}>
                     <Ionicons name="checkmark-circle" size={13} color={THEME.emerald} />
-                    <Text style={styles.allDoneText}>Complete</Text>
+                    <Text style={styles.allDoneText}>Completed</Text>
                   </View>
                 )}
               </View>
@@ -416,7 +423,7 @@ export default function WorkoutScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.background },
   scroll: { flex: 1 },
-  scrollContent: { padding: SPACING.md, paddingBottom: 110 },
+  scrollContent: { padding: SPACING.md, paddingBottom: 130 },
   scrollTablet: { maxWidth: 720, alignSelf: 'center', width: '100%' },
 
   focusBanner: {
@@ -471,11 +478,26 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.2,
   },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+    flexWrap: 'wrap',
+  },
   heroSubtitle: {
     color: THEME.textSecondary,
     fontSize: FONTS.xs,
-    marginTop: 2,
     fontWeight: '500',
+  },
+  wavePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADII.pill,
+  },
+  wavePillText: {
+    fontSize: 10,
+    fontWeight: '700',
   },
   streakBadge: {
     flexDirection: 'row',
@@ -483,7 +505,7 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: THEME.orange + '18',
     paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: RADII.pill,
     borderWidth: 1,
     borderColor: THEME.orange + '44',
@@ -497,14 +519,14 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
   },
   heroProgressTrack: {
-    height: 5,
+    height: 4,
     backgroundColor: THEME.surfaceHighlight,
-    borderRadius: 3,
+    borderRadius: 2,
     overflow: 'hidden',
   },
   heroProgressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 2,
   },
   heroStatsRow: {
     flexDirection: 'row',
@@ -520,15 +542,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: THEME.neon + '16',
+    backgroundColor: THEME.primary + '16',
     borderWidth: 1,
-    borderColor: THEME.neon + '44',
+    borderColor: THEME.primary + '44',
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: RADII.pill,
   },
   completeAllText: {
-    color: THEME.neon,
+    color: THEME.primary,
     fontSize: 11,
     fontWeight: '700',
   },

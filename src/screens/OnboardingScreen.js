@@ -42,13 +42,13 @@ export default function OnboardingScreen() {
   const [startDate, setStartDate] = useState(getTodayString());
   const [dateError, setDateError] = useState('');
 
-  // Step 1: Goal & Biometrics
-  const [selectedGoal, setSelectedGoal] = useState('muscle');
-  const [targetChange, setTargetChange] = useState('3');
+  // Step 1: Goal & Biometrics (Defaulted to 62kg & Weight Loss)
+  const [selectedGoal, setSelectedGoal] = useState('loss');
+  const [targetChange, setTargetChange] = useState('5');
   const [gender, setGender] = useState('male');
   const [age, setAge] = useState('25');
   const [height, setHeight] = useState('175');
-  const [weight, setWeight] = useState('72');
+  const [weight, setWeight] = useState('62');
   const [activityLevel, setActivityLevel] = useState('moderate');
 
   // Step 2: Training Profile

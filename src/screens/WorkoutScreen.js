@@ -10,7 +10,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useApp } from '../context/AppContext';
-import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
+import { THEME, FONTS, SPACING, RADII } from '../constants/theme';
 import { getPhase, isRestDay, DAYS } from '../data/workoutData';
 import DayNavigator from '../components/DayNavigator';
 import ExerciseItem from '../components/ExerciseItem';
@@ -18,10 +18,20 @@ import WaterTracker from '../components/WaterTracker';
 import DailyNotes from '../components/DailyNotes';
 import WorkoutTimer from '../components/WorkoutTimer';
 import WeeklyReview from '../components/WeeklyReview';
-import AppIcon from '../components/AppIcon';
 import SpeedDialFab from '../components/SpeedDialFab';
 
 const KEEP_AWAKE_TAG = 'focus-mode';
+
+function getMuscleFocusChips(exercises = []) {
+  const seen = new Set();
+  exercises.forEach(ex => {
+    if (ex.duration && !ex.sets) return;
+    if (ex.muscleGroup && !seen.has(ex.muscleGroup)) {
+      seen.add(ex.muscleGroup);
+    }
+  });
+  return Array.from(seen).slice(0, 4);
+}
 
 export default function WorkoutScreen() {
   const {
@@ -54,15 +64,16 @@ export default function WorkoutScreen() {
   );
   const isRest = workout?.isRest ?? (isEffectiveRest ? isEffectiveRest(currentDay) : isRestDay(currentDay));
   const phase = getPhase(currentWeek);
-  const phaseColor = getEffectivePhases()?.[phase]?.color || THEME.neon;
+  const phaseColor = getEffectivePhases()?.[phase]?.color || THEME.primary;
 
+  const muscleChips = useMemo(() => getMuscleFocusChips(workout?.exercises || []), [workout]);
   const completedCount = (workout?.exercises || []).filter((_, i) => workoutCompletions[i]?.completed === 1).length;
   const totalCount = workout?.exercises?.length || 0;
   const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const animWidth = useRef(new Animated.Value(pct)).current;
   useEffect(() => {
-    Animated.timing(animWidth, { toValue: pct, duration: 400, useNativeDriver: false }).start();
+    Animated.timing(animWidth, { toValue: pct, duration: 350, useNativeDriver: false }).start();
   }, [pct]);
 
   const completionAnim = useRef(new Animated.Value(0)).current;
@@ -71,8 +82,8 @@ export default function WorkoutScreen() {
       completionAnim.setValue(0);
       Animated.spring(completionAnim, {
         toValue: 1,
-        friction: 5,
-        tension: 80,
+        friction: 6,
+        tension: 85,
         useNativeDriver: true,
       }).start();
     }
@@ -173,7 +184,7 @@ export default function WorkoutScreen() {
       id: 'timer',
       icon: 'timer-outline',
       color: '#4fc3f7',
-      label: 'Workout Timer',
+      label: 'Rest Timer',
       onPress: () => setTimerVisible(true),
     },
   ], [focusMode, phaseColor, hasNote, waterGlasses]);
@@ -194,7 +205,7 @@ export default function WorkoutScreen() {
       <DayNavigator />
 
       {focusMode && (
-        <View style={[styles.focusBanner, { borderBottomColor: phaseColor + '44' }]}>
+        <View style={[styles.focusBanner, { borderBottomColor: phaseColor + '33' }]}>
           <View style={styles.focusBannerLeft}>
             <View style={[styles.focusDot, { backgroundColor: phaseColor }]} />
             <Text style={[styles.focusModeLabel, { color: phaseColor }]}>FOCUS</Text>
@@ -210,8 +221,8 @@ export default function WorkoutScreen() {
               </TouchableOpacity>
             ) : (
               <View style={styles.dndChipActive}>
-                <Ionicons name="notifications-off" size={12} color={THEME.neon} />
-                <Text style={[styles.dndChipText, { color: THEME.neon }]}>DND On</Text>
+                <Ionicons name="notifications-off" size={12} color={THEME.primary} />
+                <Text style={[styles.dndChipText, { color: THEME.primary }]}>DND On</Text>
               </View>
             )}
             <TouchableOpacity style={styles.exitFocusBtn} onPress={() => setFocusMode(false)}>
@@ -227,27 +238,34 @@ export default function WorkoutScreen() {
         contentContainerStyle={[styles.scrollContent, isTablet && styles.scrollTablet]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.neon} colors={[THEME.neon]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.primary} colors={[THEME.primary]} />}
       >
-        {/* Unified Modern Workout Hero Card */}
+        {/* Minimalist Session Summary Header */}
         <View style={styles.heroCard}>
           <View style={styles.heroHeaderRow}>
             <View style={styles.heroTitleArea}>
-              <Text style={styles.heroWorkoutTitle} numberOfLines={1}>
-                {isRest ? 'Rest & Recovery' : (workout?.title || 'Workout')}
-              </Text>
-              <View style={styles.heroMetaRow}>
-                <Text style={styles.heroSubtitle}>
-                  Week {currentWeek} · {DAYS[currentDay]}
-                </Text>
-                {workout?.progressionWave && (
-                  <View style={[styles.wavePill, { backgroundColor: phaseColor + '18' }]}>
-                    <Text style={[styles.wavePillText, { color: phaseColor }]}>
-                      {workout.progressionWave.label} · {workout.progressionWave.rpe}
-                    </Text>
-                  </View>
+              <View style={styles.heroTopMeta}>
+                <Text style={styles.heroDayText}>{DAYS[currentDay]} · Week {currentWeek}</Text>
+                {workout?.progressionWave && !isRest && (
+                  <Text style={[styles.heroWaveTag, { color: phaseColor }]}>
+                    · {workout.progressionWave.label} ({workout.progressionWave.rpe})
+                  </Text>
                 )}
               </View>
+
+              <Text style={styles.heroWorkoutTitle} numberOfLines={2}>
+                {isRest ? 'Rest & Recovery' : (workout?.title || 'Workout')}
+              </Text>
+
+              {!isRest && muscleChips.length > 0 && (
+                <View style={styles.chipsRow}>
+                  {muscleChips.map(chip => (
+                    <View key={chip} style={styles.muscleChip}>
+                      <Text style={styles.muscleChipText}>{chip}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
 
             {streak > 0 && (
@@ -266,7 +284,7 @@ export default function WorkoutScreen() {
                     styles.heroProgressFill,
                     {
                       width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
-                      backgroundColor: phaseColor,
+                      backgroundColor: pct === 100 ? THEME.emerald : phaseColor,
                     },
                   ]}
                 />
@@ -274,18 +292,20 @@ export default function WorkoutScreen() {
 
               <View style={styles.heroStatsRow}>
                 <Text style={styles.heroProgressLabel}>
-                  <Text style={{ color: phaseColor, fontWeight: '700' }}>{completedCount}</Text> of {totalCount} exercises ({pct}%)
+                  <Text style={{ color: pct === 100 ? THEME.emerald : phaseColor, fontWeight: '700' }}>
+                    {completedCount}
+                  </Text>/{totalCount} completed · {pct}%
                 </Text>
 
                 {completedCount < totalCount ? (
                   <TouchableOpacity style={styles.completeAllChip} onPress={completeAll} activeOpacity={0.7}>
                     <Ionicons name="checkmark-done" size={13} color={THEME.primary} />
-                    <Text style={styles.completeAllText}>Complete All</Text>
+                    <Text style={styles.completeAllText}>Finish All</Text>
                   </TouchableOpacity>
                 ) : (
                   <View style={styles.allDoneBadge}>
                     <Ionicons name="checkmark-circle" size={13} color={THEME.emerald} />
-                    <Text style={styles.allDoneText}>Completed</Text>
+                    <Text style={styles.allDoneText}>Session Done</Text>
                   </View>
                 )}
               </View>
@@ -297,14 +317,23 @@ export default function WorkoutScreen() {
 
         {isRest && (
           <View style={styles.restCard}>
-            <Text style={styles.restEmoji}>😴</Text>
-            <Text style={styles.restTitle}>Full Rest Day</Text>
-            <Text style={styles.restSub}>Recovery is part of the program. Use today to:</Text>
+            <View style={styles.restIconCircle}>
+              <Ionicons name="moon-outline" size={24} color={THEME.accent} />
+            </View>
+            <Text style={styles.restTitle}>Scheduled Recovery Day</Text>
+            <Text style={styles.restSub}>
+              Muscle growth happens during sleep and recovery between training cycles.
+            </Text>
             <View style={styles.restTips}>
-              {['Drink 3L of water', 'Eat enough protein', 'Sleep 8+ hours', 'Light walk if you feel like it'].map((tip, i) => (
-                <View key={i} style={styles.restTip}>
-                  <Ionicons name="checkmark-circle-outline" size={16} color={THEME.neon} />
-                  <Text style={styles.restTipText}>{tip}</Text>
+              {[
+                { icon: 'water-outline', text: 'Hit 3.0+ L hydration target' },
+                { icon: 'nutrition-outline', text: 'Meet daily protein & fiber targets' },
+                { icon: 'bed-outline', text: 'Aim for 8+ hours quality sleep' },
+                { icon: 'walk-outline', text: 'Optional 8,000–10,000 easy Zone 2 steps' },
+              ].map((tip, i) => (
+                <View key={i} style={[styles.restTip, i < 3 && styles.restTipBorder]}>
+                  <Ionicons name={tip.icon} size={16} color={THEME.primary} />
+                  <Text style={styles.restTipText}>{tip.text}</Text>
                 </View>
               ))}
             </View>
@@ -317,6 +346,7 @@ export default function WorkoutScreen() {
             exercise={ex}
             index={i}
             total={totalCount}
+            isRestDay={isRest}
             onTimer={setTimerRequest}
           />
         ))}
@@ -330,31 +360,25 @@ export default function WorkoutScreen() {
                 {
                   scale: completionAnim.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0.85, 1],
+                    outputRange: [0.92, 1],
                   }),
                 },
               ],
             },
           ]}>
-            <Text style={styles.completedEmoji}>🎉</Text>
-            <Text style={styles.completedText}>Workout Complete!</Text>
-            <Text style={styles.completedSub}>Week {currentWeek}, {DAYS[currentDay]} done. Keep it up!</Text>
+            <Ionicons name="checkmark-done-circle" size={32} color={THEME.emerald} style={{ marginBottom: 6 }} />
+            <Text style={styles.completedText}>Workout Complete</Text>
+            <Text style={styles.completedSub}>
+              Week {currentWeek} · {DAYS[currentDay]} logged cleanly. Recover well!
+            </Text>
           </Animated.View>
         )}
 
         <View style={{ height: 90 }} />
       </ScrollView>
 
-      <WaterTracker
-        visible={waterVisible}
-        onClose={() => setWaterVisible(false)}
-        hideFab
-      />
-      <DailyNotes
-        visible={notesVisible}
-        onClose={() => setNotesVisible(false)}
-        hideFab
-      />
+      <WaterTracker visible={waterVisible} onClose={() => setWaterVisible(false)} hideFab />
+      <DailyNotes visible={notesVisible} onClose={() => setNotesVisible(false)} hideFab />
       <WorkoutTimer
         timerRequest={timerRequest}
         onTimerHandled={() => setTimerRequest(null)}
@@ -370,7 +394,7 @@ export default function WorkoutScreen() {
         mainColor={phaseColor}
       />
 
-      {/* Focus Mode Intro Sheet */}
+      {/* Focus Mode Sheet */}
       <Modal
         visible={showFocusIntro}
         transparent
@@ -380,19 +404,19 @@ export default function WorkoutScreen() {
         <View style={styles.introOverlay}>
           <View style={styles.introSheet}>
             <View style={styles.introIcon}>
-              <Ionicons name="flash" size={32} color={phaseColor} />
+              <Ionicons name="flash" size={28} color={phaseColor} />
             </View>
             <Text style={styles.introTitle}>Focus Mode</Text>
-            <Text style={styles.introSub}>Stay locked in during your workout</Text>
+            <Text style={styles.introSub}>Stay locked in between every set</Text>
 
             <View style={styles.introFeatures}>
               {[
-                { icon: 'sunny-outline', color: THEME.neon, label: 'Screen stays on', desc: 'No auto-lock during workout' },
-                { icon: 'eye-off-outline', color: THEME.cyan, label: 'Nav bar hides', desc: 'More screen space, swipe to reveal' },
-                { icon: 'notifications-off-outline', color: THEME.orange, label: 'Enable DND', desc: 'Silence notifications (optional)' },
+                { icon: 'sunny-outline', color: THEME.primary, label: 'Screen stays awake', desc: 'No auto-lock during your session' },
+                { icon: 'eye-off-outline', color: THEME.cyan, label: 'Fullscreen distraction-free', desc: 'Hides system bar while training' },
+                { icon: 'notifications-off-outline', color: THEME.orange, label: 'Optional DND shortcut', desc: 'Silence alerts cleanly' },
               ].map(f => (
                 <View key={f.label} style={styles.introFeatureRow}>
-                  <View style={[styles.introFeatureIcon, { backgroundColor: f.color + '22' }]}>
+                  <View style={[styles.introFeatureIcon, { backgroundColor: f.color + '18' }]}>
                     <Ionicons name={f.icon} size={18} color={f.color} />
                   </View>
                   <View style={styles.introFeatureText}>
@@ -407,7 +431,7 @@ export default function WorkoutScreen() {
               style={[styles.introActivateBtn, { backgroundColor: phaseColor }]}
               onPress={() => { setShowFocusIntro(false); setFocusMode(true); }}
             >
-              <Ionicons name="flash" size={18} color={THEME.background} />
+              <Ionicons name="flash" size={17} color="#08090d" />
               <Text style={styles.introActivateText}>Activate Focus Mode</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.introCancelBtn} onPress={() => setShowFocusIntro(false)}>
@@ -434,23 +458,23 @@ const styles = StyleSheet.create({
   focusBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   focusDot: { width: 6, height: 6, borderRadius: 3 },
   focusModeLabel: { fontSize: FONTS.xs, fontWeight: '800', letterSpacing: 1.5 },
-  focusTimeText: { color: THEME.text, fontSize: FONTS.sm, fontWeight: 'bold', fontVariant: ['tabular-nums'] },
+  focusTimeText: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '700', fontVariant: ['tabular-nums'] },
   focusBannerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dndChip: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
-    backgroundColor: THEME.orange + '18', borderWidth: 1, borderColor: THEME.orange + '44',
+    backgroundColor: THEME.orange + '16', borderWidth: 1, borderColor: THEME.orange + '33',
   },
   dndChipActive: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
-    backgroundColor: THEME.neon + '18', borderWidth: 1, borderColor: THEME.neon + '44',
+    backgroundColor: THEME.primary + '16', borderWidth: 1, borderColor: THEME.primary + '33',
   },
   dndChipText: { color: THEME.orange, fontSize: 10, fontWeight: '600' },
   exitFocusBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
-    backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.border,
+    backgroundColor: THEME.card, borderWidth: 1, borderColor: THEME.cardBorder,
   },
   exitFocusText: { color: THEME.textSecondary, fontSize: 10 },
 
@@ -461,54 +485,69 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: THEME.cardBorder,
-    ...SHADOWS.sm,
   },
   heroHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
   heroTitleArea: {
     flex: 1,
     paddingRight: SPACING.sm,
   },
-  heroWorkoutTitle: {
-    color: THEME.text,
-    fontSize: FONTS.lg,
-    fontWeight: '800',
-    letterSpacing: 0.2,
-  },
-  heroMetaRow: {
+  heroTopMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: 5,
     flexWrap: 'wrap',
+    marginBottom: 3,
   },
-  heroSubtitle: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-    fontWeight: '500',
+  heroDayText: {
+    color: THEME.textMuted,
+    fontSize: 11,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
-  wavePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADII.pill,
-  },
-  wavePillText: {
-    fontSize: 10,
+  heroWaveTag: {
+    fontSize: 11,
     fontWeight: '700',
+  },
+  heroWorkoutTitle: {
+    color: THEME.text,
+    fontSize: FONTS.xl,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  muscleChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.pill,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.borderSubtle,
+  },
+  muscleChipText: {
+    color: THEME.textSecondary,
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: THEME.orange + '18',
+    backgroundColor: THEME.orange + '14',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: RADII.pill,
     borderWidth: 1,
-    borderColor: THEME.orange + '44',
+    borderColor: THEME.orange + '33',
   },
   streakBadgeText: {
     color: THEME.orange,
@@ -516,10 +555,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroProgressSection: {
-    marginTop: SPACING.md,
+    marginTop: 14,
   },
   heroProgressTrack: {
-    height: 4,
+    height: 3.5,
     backgroundColor: THEME.surfaceHighlight,
     borderRadius: 2,
     overflow: 'hidden',
@@ -542,9 +581,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: THEME.primary + '16',
-    borderWidth: 1,
-    borderColor: THEME.primary + '44',
+    backgroundColor: THEME.primary + '14',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADII.pill,
@@ -559,7 +596,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: THEME.emerald + '16',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: RADII.pill,
   },
@@ -569,47 +606,65 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   restCard: {
-    backgroundColor: THEME.card, borderRadius: 12, padding: SPACING.lg,
-    alignItems: 'center', marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border,
+    backgroundColor: THEME.card,
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: THEME.cardBorder,
   },
-  restEmoji: { fontSize: 48, marginBottom: 8 },
-  restTitle: { color: THEME.text, fontSize: FONTS.xl, fontWeight: 'bold', marginBottom: 6 },
-  restSub: { color: THEME.textSecondary, fontSize: FONTS.sm, textAlign: 'center', marginBottom: SPACING.md },
-  restTips: { width: '100%', gap: 8 },
-  restTip: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  restTipText: { color: THEME.text, fontSize: FONTS.sm },
-  completedBanner: {
-    backgroundColor: THEME.neon + '18', borderRadius: 12, padding: SPACING.lg,
-    alignItems: 'center', borderWidth: 1, borderColor: THEME.neon + '44', marginTop: SPACING.md,
+  restIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: THEME.accent + '14',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
   },
-  completedEmoji: { fontSize: 40, marginBottom: 8 },
-  completedText: { color: THEME.neon, fontSize: FONTS.xl, fontWeight: 'bold', marginBottom: 4 },
-  completedSub: { color: THEME.textSecondary, fontSize: FONTS.sm },
+  restTitle: { color: THEME.text, fontSize: FONTS.lg, fontWeight: '700', marginBottom: 4 },
+  restSub: { color: THEME.textSecondary, fontSize: FONTS.xs, textAlign: 'center', marginBottom: SPACING.md, lineHeight: 18 },
+  restTips: { width: '100%' },
+  restTip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  restTipBorder: { borderBottomWidth: 1, borderBottomColor: THEME.borderSubtle },
+  restTipText: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '500' },
 
-  // Focus Mode Intro Modal
+  completedBanner: {
+    backgroundColor: THEME.emerald + '12',
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: THEME.emerald + '33',
+    marginTop: SPACING.sm,
+  },
+  completedText: { color: THEME.emerald, fontSize: FONTS.lg, fontWeight: '800', marginBottom: 4 },
+  completedSub: { color: THEME.textSecondary, fontSize: FONTS.xs, textAlign: 'center' },
+
   introOverlay: { flex: 1, backgroundColor: '#000000cc', justifyContent: 'flex-end' },
   introSheet: {
     backgroundColor: THEME.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: SPACING.lg, paddingBottom: 40, alignItems: 'center',
+    padding: SPACING.lg, paddingBottom: 38, alignItems: 'center',
   },
   introIcon: {
-    width: 64, height: 64, borderRadius: 32,
+    width: 56, height: 56, borderRadius: 28,
     backgroundColor: THEME.card, alignItems: 'center', justifyContent: 'center',
-    marginBottom: SPACING.md, borderWidth: 1, borderColor: THEME.border,
+    marginBottom: SPACING.sm, borderWidth: 1, borderColor: THEME.cardBorder,
   },
-  introTitle: { color: THEME.text, fontSize: FONTS.xxl, fontWeight: 'bold', marginBottom: 4 },
+  introTitle: { color: THEME.text, fontSize: FONTS.xl, fontWeight: '800', marginBottom: 4 },
   introSub: { color: THEME.textSecondary, fontSize: FONTS.sm, marginBottom: SPACING.lg },
   introFeatures: { width: '100%', gap: 12, marginBottom: SPACING.lg },
   introFeatureRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  introFeatureIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  introFeatureIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   introFeatureText: { flex: 1 },
   introFeatureLabel: { color: THEME.text, fontSize: FONTS.sm, fontWeight: '600' },
   introFeatureDesc: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 1 },
   introActivateBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
-    width: '100%', padding: 16, borderRadius: 14, justifyContent: 'center', marginBottom: 10,
+    width: '100%', padding: 15, borderRadius: RADII.md, justifyContent: 'center', marginBottom: 8,
   },
-  introActivateText: { color: THEME.background, fontSize: FONTS.md, fontWeight: 'bold' },
-  introCancelBtn: { padding: 12 },
+  introActivateText: { color: '#08090d', fontSize: FONTS.md, fontWeight: '800' },
+  introCancelBtn: { padding: 10 },
   introCancelText: { color: THEME.textSecondary, fontSize: FONTS.sm },
 });

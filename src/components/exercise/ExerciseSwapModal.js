@@ -11,9 +11,11 @@ const CATEGORIES = [
   'Recommended',
   'All',
   'Chest',
-  'Back',
+  'Triceps',
   'Shoulders',
-  'Arms',
+  'Back',
+  'Biceps',
+  'Forearms',
   'Legs',
   'Core',
   'Cardio',
@@ -92,12 +94,18 @@ export default function ExerciseSwapModal({
   const handleSelect = (alt) => {
     onSwap({
       name: alt.name,
+      id: alt.id,
       muscleGroup: alt.muscleGroup,
+      subMuscle: alt.subMuscle || null,
+      tier: alt.tier || currentExercise?.tier || 'compound',
+      restSec: alt.restSec || currentExercise?.restSec || 90,
+      rir: alt.rir || currentExercise?.rir || '1-2 RIR',
+      instructions: alt.instructions || '',
       sets: alt.defaultSets || currentExercise?.sets || 3,
       defaultSets: alt.defaultSets || currentExercise?.sets || 3,
       reps: alt.defaultReps || currentExercise?.reps || '10-12',
       defaultReps: alt.defaultReps || currentExercise?.reps || '10-12',
-      duration: alt.duration || alt.defaultDuration || currentExercise?.duration || null,
+      duration: alt.duration || alt.defaultDuration || null,
     });
   };
 

@@ -96,7 +96,7 @@ export default function StepBlueprint({
               <Text style={[styles.tileTitle, dayItem.isRest && styles.tileTitleRest]} numberOfLines={1}>
                 {dayItem.label || 'Rest & Recovery'}
               </Text>
-              <Text style={styles.tileFocus} numberOfLines={1}>{dayFocusFor(dayItem)}</Text>
+              <Text style={styles.tileFocus} numberOfLines={1}>{dayItem.focus || dayFocusFor(dayItem)}</Text>
             </View>
           ))}
         </View>
@@ -110,7 +110,7 @@ export default function StepBlueprint({
         </Text>
 
         <View style={styles.sampleExList}>
-          {(sampleRoutine?.exercises || []).slice(0, 5).map((ex, i) => {
+          {(sampleRoutine?.exercises || []).slice(0, 7).map((ex, i) => {
             let displayName = ex.name;
             let displaySubtitle = ex.reps ? `${ex.sets || 3} sets × ${ex.reps} reps` : (ex.duration || '3 sets');
             if (typeof ex.name === 'string' && (ex.name.includes(': ') || ex.name.includes(' - ') || ex.name.includes(' + '))) {

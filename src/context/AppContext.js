@@ -55,15 +55,10 @@ function applyWeekProgression(exercise, weekInPhase) {
   const wave = PROGRESSION_WAVES[weekInPhase] || PROGRESSION_WAVES[1];
   const next = { ...exercise };
 
-  // Progressive Overload:
-  // Week 1 (Accumulation): Base working sets at RPE 7
-  // Week 2 (Progression): Aim for upper rep target or +2.5kg
-  // Week 3 (Peak Overload): +1 set on compounds at RPE 8.5-9 (aligns with 2:1 diet refeed)
-  // Week 4 (Active Deload): -1 set at submaximal RPE 6 to dissipate fatigue
   if (typeof exercise.sets === 'number') {
     const isCompound = exercise.tier === 'compound' || (!exercise.tier && exercise.sets >= 3);
     if (weekInPhase === 3 && isCompound) {
-      next.sets = exercise.sets + 1;
+      next.sets = Math.min(5, exercise.sets + 1);
     } else if (weekInPhase === 4) {
       next.sets = Math.max(2, exercise.sets - 1);
     } else {
@@ -71,20 +66,9 @@ function applyWeekProgression(exercise, weekInPhase) {
     }
   }
 
-  // Keep standard, recognizable rep ranges (e.g. 10-12, 12-15, 15-20)
-  // Progressive overload is guided via target RPE and overload tips rather than awkward numbers like 13-16
   next.reps = exercise.reps;
-
-  // Intelligent Progressive Overload Guidance Tip
-  if (weekInPhase === 1) {
-    next.overloadTip = 'Calibrate baseline weight at RPE 7 with clean tempo.';
-  } else if (weekInPhase === 2) {
-    next.overloadTip = 'Target +1 to +2 reps or +2.5kg vs last week (RPE 7.5-8).';
-  } else if (weekInPhase === 3) {
-    next.overloadTip = 'Peak Overload: Push final set to RPE 8.5-9 (Refeed energy!).';
-  } else if (weekInPhase === 4) {
-    next.overloadTip = 'Active Deload: Drop weight by 35% for joint & CNS recovery (RPE 6).';
-  }
+  next.rir = exercise.rir || wave.rpe;
+  next.overloadTip = wave.overloadTip || exercise.instructions || 'Aim for clean form at target RIR.';
 
   return next;
 }
@@ -162,12 +146,19 @@ export function AppProvider({ children }) {
           setGoal(g);
 
           let cp = await getCustomPlan();
-          const prof = await getUserProfile();
+          let prof = await getUserProfile();
 
-          // Auto-heal/migrate to version 3 plan generator (authentic boxing & calisthenics integration)
+          // Auto-migrate to version 5 plan generator (6-Day PPL: pure Back/Bi/Forearms + Chest/Tri/Shldr + Legs/Abs)
           if (cp && prof) {
-            if (!cp.weeklySchedule || !cp.weeklySchedule[0]?.day || cp.version !== 3) {
-              cp = { ...generateFullPlan(prof), version: 3 };
+            if (!cp.weeklySchedule || !cp.weeklySchedule[0]?.day || cp.version !== 5) {
+              prof = {
+                ...prof,
+                daysPerWeek: 6,
+                split: 'ppl',
+                splitType: 'ppl',
+              };
+              await saveUserProfile(prof);
+              cp = { ...generateFullPlan(prof), version: 5 };
               await saveCustomPlan(cp);
             }
           }
@@ -421,11 +412,14 @@ export function AppProvider({ children }) {
   // Onboarding completion
   const completeOnboarding = useCallback(async (data) => {
     let fullPlan = null;
-    const profile = data.profile || null;
+    const rawProfile = data.profile || null;
+    let profile = rawProfile;
     let waterTargetVal = data.waterTarget || 12;
 
-    if (profile) {
-      fullPlan = generateFullPlan(profile);
+    if (rawProfile) {
+      const resolvedSplit = rawProfile.split || rawProfile.splitType || 'ppl';
+      profile = { ...rawProfile, split: resolvedSplit, splitType: resolvedSplit };
+      fullPlan = { ...generateFullPlan(profile), version: 5 };
       waterTargetVal = fullPlan.targets.waterGlasses;
       await saveUserProfile(profile);
       await saveCustomPlan(fullPlan);
@@ -458,19 +452,21 @@ export function AppProvider({ children }) {
   }, [loadWeightData]);
 
   const updateUserProfile = useCallback(async (newProfile) => {
-    const fullPlan = { ...generateFullPlan(newProfile), version: 3 };
-    await saveUserProfile(newProfile);
+    const resolvedSplit = newProfile.split || newProfile.splitType || 'ppl';
+    const normalizedProfile = { ...newProfile, split: resolvedSplit, splitType: resolvedSplit };
+    const fullPlan = { ...generateFullPlan(normalizedProfile), version: 5 };
+    await saveUserProfile(normalizedProfile);
     await saveCustomPlan(fullPlan);
-    const goalText = newProfile.goalTitle || newProfile.goal || '';
+    const goalText = normalizedProfile.goalTitle || normalizedProfile.goal || '';
     await setSetting('water_target', String(fullPlan.targets.waterGlasses));
     await setSetting('goal', goalText);
 
-    if (newProfile?.weight) {
-      await dbLogWeight(newProfile.weight, 'Profile Updated');
+    if (normalizedProfile?.weight) {
+      await dbLogWeight(normalizedProfile.weight, 'Profile Updated');
       await loadWeightData();
     }
 
-    setUserProfile(newProfile);
+    setUserProfile(normalizedProfile);
     setCustomPlan(fullPlan);
     setWaterTarget(fullPlan.targets.waterGlasses);
     setGoal(goalText);
@@ -568,13 +564,20 @@ export function AppProvider({ children }) {
     const dayType = nextPlan.weeklySchedule ? nextPlan.weeklySchedule[currentDay]?.type : getDayType(currentDay);
     if (nextPlan.workoutPlans[phase] && nextPlan.workoutPlans[phase][dayType]) {
       const exerciseEntry = {
+        id: newExercise.id || null,
         name: newExercise.name,
         muscleGroup: newExercise.muscleGroup || null,
+        subMuscle: newExercise.subMuscle || null,
+        tier: newExercise.tier || 'compound',
+        restSec: newExercise.restSec || 90,
+        rir: newExercise.rir || '1-2 RIR',
+        overloadMethod: newExercise.overloadMethod || 'double_progression',
+        instructions: newExercise.instructions || '',
       };
       if (newExercise.duration) {
         exerciseEntry.duration = newExercise.duration;
       } else {
-        exerciseEntry.sets = parseInt(newExercise.sets || newExercise.defaultSets) || 3;
+        exerciseEntry.sets = parseInt(newExercise.sets || newExercise.defaultSets, 10) || 3;
         exerciseEntry.reps = String(newExercise.reps || newExercise.defaultReps || '10-12');
       }
       nextPlan.workoutPlans[phase][dayType].exercises[exerciseIndex] = exerciseEntry;
@@ -637,6 +640,7 @@ export function AppProvider({ children }) {
         if (template) {
           return {
             title: template.title || daySlot.label,
+            focus: template.focus || daySlot.focus || '',
             exercises: progress(template.exercises),
             isRest: !!daySlot.isRest,
             dayType: daySlot.type,

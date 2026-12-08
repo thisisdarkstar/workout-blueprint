@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { useApp } from '../../context/AppContext';
 import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../../constants/theme';
 import { getExerciseAlternatives } from '../../data/exerciseCatalog';
+import { computeOverloadTarget } from '../../utils/planGenerator';
 
 import RoutineCard from './RoutineCard';
 import SetLoggerTable from './SetLoggerTable';
@@ -17,12 +18,9 @@ import ExerciseNoteModal from './ExerciseNoteModal';
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   try {
     UIManager.setLayoutAnimationEnabledExperimental(true);
-  } catch (e) {
-    // Ignore in Expo Go or if unsupported
-  }
+  } catch (e) {}
 }
 
-// Stable reference so `useEffect` deps don't change identity on every render.
 const NO_SETS = [];
 
 export function parseExerciseName(name) {
@@ -40,7 +38,7 @@ export function parseExerciseName(name) {
 
 export function parseSubItem(itemStr) {
   const trimmed = itemStr.trim();
-  const targetPattern = /(\d+\s*(?:reps|rep|sec|secs|second|seconds|min|mins|minute|minutes|s)\b.*$|each\s+side\s+\d+\s*(?:sec|secs|s|reps?)|each\s+direction\s+\d+\s*reps?)/i;
+  const targetPattern = /(\d+\s*(?:reps|rep|sec|secs|second|seconds|min|mins|minute|minutes|s)\b.*$|each\s+side\s+\d+\s*(?:sec|secs|s|reps?)|each\s+direction\s+\d+\s*reps?|\d+\s*\/\s*side)/i;
   const match = trimmed.match(targetPattern);
   if (match) {
     const target = match[0].trim();
@@ -62,8 +60,8 @@ export function parseSubItem(itemStr) {
   if (/nasal\s*breathing/i.test(trimmed)) {
     return {
       name: trimmed.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, ''),
-      target: '2 min',
-      duration: '2 min',
+      target: '90 sec',
+      duration: '90 sec',
     };
   }
   return {
@@ -77,7 +75,7 @@ export function parseRoutineInfo(name) {
   if (typeof name !== 'string') return null;
   const lower = name.toLowerCase();
   const isWarm = lower.includes('warm-up') || lower.includes('warm up') || lower.includes('warmup');
-  const isCool = lower.includes('cool-down') || lower.includes('cool down') || lower.includes('cooldown') || lower.includes('stretch');
+  const isCool = lower.includes('cool-down') || lower.includes('cool down') || lower.includes('cooldown') || lower.includes('stretching');
 
   if (!isWarm && !isCool && !name.includes(' + ')) {
     return null;
@@ -132,8 +130,16 @@ export function parseRoutineInfo(name) {
   };
 }
 
-export default function ExerciseItem({ exercise, index, total, onTimer }) {
+function formatRestBadge(sec) {
+  const s = parseInt(sec, 10) || 90;
+  if (s >= 120 && s % 60 === 0) return `${s / 60}m`;
+  if (s === 150) return '2m30';
+  return `${s}s`;
+}
+
+export default function ExerciseItem({ exercise, index, total, onTimer, isRestDay = false }) {
   const {
+    currentWeek,
     workoutCompletions,
     toggleExerciseCompletion,
     updateExerciseSets,
@@ -144,16 +150,17 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
     daySetLogs,
   } = useApp();
 
+  const weekInPhase = ((currentWeek - 1) % 4) + 1;
   const completion = workoutCompletions[index];
   const isCompleted = completion?.completed === 1;
   const setsDone = completion?.sets_completed || 0;
   const logNote = completion?.log_note || '';
 
-  const { title: exTitle, detail: exDetail } = parseExerciseName(exercise.name);
+  const { title: exTitle } = parseExerciseName(exercise.name);
   const routineInfo = useMemo(() => parseRoutineInfo(exercise.name), [exercise.name]);
   const isRoutine = !!(routineInfo && routineInfo.subItems.length > 1);
 
-  const [isCollapsed, setIsCollapsed] = useState(isCompleted);
+  const [isCollapsed, setIsCollapsed] = useState(isCompleted || isRoutine);
   const [subItemChecks, setSubItemChecks] = useState(() => {
     if (!routineInfo) return {};
     const init = {};
@@ -163,7 +170,6 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
     return init;
   });
 
-  const cardScale = useRef(new Animated.Value(1)).current;
   const checkScale = useRef(new Animated.Value(1)).current;
 
   const [showLog, setShowLog] = useState(false);
@@ -174,10 +180,11 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
   const [setInputs, setSetInputs] = useState({});
 
   const hasSets = !!exercise.sets;
-  const targetSetsCount = hasSets ? parseInt(exercise.sets) || 1 : 0;
-  const exerciseDuration = exercise.duration || (/nasal\s*breathing/i.test(exercise.name) ? '2 min' : null);
+  const targetSetsCount = hasSets ? parseInt(exercise.sets, 10) || 1 : 0;
+  const exerciseDuration = exercise.duration || (/nasal\s*breathing/i.test(exercise.name) ? '90 sec' : null);
   const hasDuration = !!exerciseDuration;
   const hasNote = !!logNote;
+  const restSec = exercise.restSec || (exercise.tier === 'compound' ? 120 : 60);
 
   const alternatives = useMemo(() => getExerciseAlternatives(exercise.name), [exercise.name]);
   const loggedSets = daySetLogs[index] || NO_SETS;
@@ -185,11 +192,16 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
   const effectiveSetsDone = setsCompletedCount > 0 ? setsCompletedCount : setsDone;
 
   const isWarmCool = useMemo(() => {
-    const lower = exercise.name.toLowerCase();
+    const lower = String(exercise.name || '').toLowerCase();
     return lower.includes('warm-up') || lower.includes('warm up') ||
       lower.includes('cool-down') || lower.includes('cool down') ||
-      lower.includes('stretching') || lower.includes('shadow boxing');
+      lower.includes('stretching');
   }, [exercise.name]);
+
+  const overloadHint = useMemo(() => {
+    if (!hasSets || isWarmCool) return null;
+    return computeOverloadTarget(exercise, prevSessionSets, weekInPhase);
+  }, [hasSets, isWarmCool, exercise, prevSessionSets, weekInPhase]);
 
   useEffect(() => {
     if (!isRoutine) return;
@@ -248,8 +260,8 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
 
   function animateToggle() {
     Animated.sequence([
-      Animated.timing(checkScale, { toValue: 1.3, duration: 120, useNativeDriver: true }),
-      Animated.timing(checkScale, { toValue: 1, duration: 100, useNativeDriver: true }),
+      Animated.timing(checkScale, { toValue: 1.25, duration: 110, useNativeDriver: true }),
+      Animated.timing(checkScale, { toValue: 1, duration: 90, useNativeDriver: true }),
     ]).start();
   }
 
@@ -282,21 +294,6 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
     await toggleExerciseCompletion(index);
   }
 
-  async function handleSetsDelta(delta) {
-    Haptics.selectionAsync();
-    const next = Math.max(0, Math.min(targetSetsCount, effectiveSetsDone + delta));
-
-    if (next === targetSetsCount && !isCompleted && targetSetsCount > 0) {
-      animateToggle();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await updateExerciseSets(index, next, true);
-    } else if (next < targetSetsCount && isCompleted) {
-      await updateExerciseSets(index, next, false);
-    } else {
-      await updateExerciseSets(index, next);
-    }
-  }
-
   function toggleSetTable() {
     Haptics.selectionAsync();
     triggerLayoutAnim();
@@ -321,7 +318,7 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
 
     const prevSet = prevSessionSets[setIdx];
     const weightVal = parseFloat(currentInput.weight) || (prevSet ? prevSet.weight : 0);
-    const repsVal = parseInt(currentInput.reps) || (prevSet ? prevSet.reps : parseInt(exercise.reps) || 10);
+    const repsVal = parseInt(currentInput.reps, 10) || (prevSet ? prevSet.reps : parseInt(exercise.reps, 10) || 10);
 
     const newlyCompleted = !isDone;
     await logSet(index, setIdx, weightVal, repsVal, newlyCompleted);
@@ -357,19 +354,21 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
     setShowSwapModal(false);
   }
 
-  const setsPct = targetSetsCount > 0 ? Math.round((effectiveSetsDone / targetSetsCount) * 100) : 0;
+  const overloadColor =
+    overloadHint?.tone === 'emerald' ? THEME.emerald
+      : overloadHint?.tone === 'indigo' ? THEME.accent
+      : overloadHint?.tone === 'cyan' ? THEME.cyan
+      : THEME.textMuted;
 
   return (
     <>
-      <Animated.View
+      <View
         style={[
           styles.container,
-          isRoutine && styles.routineCardContainer,
           isCompleted && styles.containerDone,
           isWarmCool && styles.containerWarmCool,
           routineInfo?.isWarmUp && styles.containerWarmUp,
           routineInfo?.isCoolDown && styles.containerCoolDown,
-          { transform: [{ scale: cardScale }] },
         ]}
       >
         {isRoutine ? (
@@ -388,33 +387,46 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
             checkScale={checkScale}
           />
         ) : (
-          <View style={styles.cardContentWrapper}>
+          <View style={styles.cardInner}>
+            {/* Row 1: Checkbox + Clean Hierarchy + Ghost Actions */}
             <View style={styles.headerRow}>
               <TouchableOpacity style={styles.mainTouchable} onPress={handleToggle} activeOpacity={0.75}>
                 <View style={[styles.checkbox, isCompleted && styles.checkboxDone]}>
                   <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-                    <Ionicons name="checkmark" size={16} color={THEME.background} />
+                    <Ionicons name="checkmark" size={14} color={isCompleted ? '#08090d' : 'transparent'} />
                   </Animated.View>
                 </View>
 
                 <View style={styles.titleArea}>
+                  <View style={styles.topTagsRow}>
+                    {exercise.muscleGroup && (
+                      <Text style={styles.muscleLabel}>{exercise.muscleGroup}</Text>
+                    )}
+                    {overloadHint?.badge && !isCompleted && (
+                      <Text style={[styles.rirBadge, { color: overloadColor }]}>
+                        · {overloadHint.badge}
+                      </Text>
+                    )}
+                  </View>
+
                   <Text style={[styles.name, isCompleted && styles.nameDone]} numberOfLines={2}>
                     {exTitle}
                   </Text>
+
                   <View style={styles.metaRow}>
                     {hasSets && (
                       <Text style={[styles.metaText, isCompleted && styles.metaTextDone]}>
-                        {targetSetsCount} sets × {exercise.reps} reps
+                        {targetSetsCount} × {exercise.reps}
                       </Text>
                     )}
                     {hasDuration && (
                       <Text style={[styles.metaText, { color: THEME.cyan }]}>
-                        ⏱ {exerciseDuration}
+                        · {exerciseDuration}
                       </Text>
                     )}
                     {hasNote && (
                       <Text style={[styles.metaText, { color: THEME.orange }]} numberOfLines={1}>
-                        · 📝 {logNote}
+                        · {logNote}
                       </Text>
                     )}
                   </View>
@@ -422,64 +434,59 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
               </TouchableOpacity>
 
               <View style={styles.actions}>
-                {hasDuration && onTimer && (
-                  <TouchableOpacity
-                    style={styles.actionBtn}
-                    onPress={() => onTimer(exerciseDuration)}
-                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                  >
-                    <Ionicons name="timer-outline" size={17} color={THEME.cyan} />
-                  </TouchableOpacity>
-                )}
                 {hasSets && !isWarmCool && (
                   <TouchableOpacity
-                    style={[styles.actionBtn, showSetTable && styles.actionBtnActive]}
+                    style={[styles.ghostBtn, showSetTable && styles.ghostBtnActive]}
                     onPress={toggleSetTable}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
-                    <Ionicons name="barbell-outline" size={17} color={showSetTable ? THEME.emerald : THEME.textSecondary} />
+                    <Ionicons
+                      name={showSetTable ? 'chevron-up' : 'barbell-outline'}
+                      size={17}
+                      color={showSetTable ? THEME.primary : THEME.textSecondary}
+                    />
                   </TouchableOpacity>
                 )}
-                {alternatives.length > 0 && !isWarmCool && (
+                {alternatives.length > 0 && !isWarmCool && !isRestDay && (
                   <TouchableOpacity
-                    style={styles.actionBtn}
+                    style={styles.ghostBtn}
                     onPress={() => setShowSwapModal(true)}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
-                    <Ionicons name="swap-horizontal" size={17} color={THEME.cyan} />
+                    <Ionicons name="swap-horizontal" size={17} color={THEME.textSecondary} />
                   </TouchableOpacity>
                 )}
                 {!isWarmCool && (
                   <TouchableOpacity
-                    style={[styles.actionBtn, hasNote && styles.actionBtnActiveNote]}
+                    style={[styles.ghostBtn, hasNote && styles.ghostBtnNote]}
                     onPress={() => { setNoteText(logNote); setShowLog(true); }}
                     hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   >
                     <Ionicons
-                      name={hasNote ? 'pencil' : 'pencil-outline'}
-                      size={17}
-                      color={hasNote ? THEME.orange : THEME.textSecondary}
+                      name={hasNote ? 'document-text' : 'ellipsis-horizontal'}
+                      size={16}
+                      color={hasNote ? THEME.orange : THEME.textMuted}
                     />
                   </TouchableOpacity>
                 )}
               </View>
             </View>
 
+            {/* Row 2: Tactile Set Pills + Dynamic Rest Timer */}
             {hasSets && (
               <View style={styles.trackerRow}>
                 <View style={styles.setChipsRow}>
                   {Array.from({ length: targetSetsCount }).map((_, setIdx) => {
                     const setLog = loggedSets.find(s => s.set_index === setIdx);
-                    const isSetDone = setLog ? setLog.completed === 1 : (setIdx < effectiveSetsDone);
+                    const isSetDone = loggedSets.length > 0
+                      ? setLog?.completed === 1
+                      : setIdx < effectiveSetsDone;
                     return (
                       <TouchableOpacity
                         key={setIdx}
-                        style={[
-                          styles.setChip,
-                          isSetDone && styles.setChipDone,
-                        ]}
+                        style={[styles.setChip, isSetDone && styles.setChipDone]}
                         onPress={() => handleToggleSet(setIdx)}
-                        activeOpacity={0.7}
+                        activeOpacity={0.75}
                       >
                         <Text style={[styles.setChipText, isSetDone && styles.setChipTextDone]}>
                           {isSetDone ? `${setIdx + 1} ✓` : `${setIdx + 1}`}
@@ -494,18 +501,19 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                     style={styles.restTimerBtn}
                     onPress={() => {
                       Haptics.selectionAsync();
-                      onTimer('60 sec');
+                      onTimer(`${restSec} sec`);
                     }}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    activeOpacity={0.7}
+                    activeOpacity={0.75}
                   >
                     <Ionicons name="timer-outline" size={13} color={THEME.orange} />
-                    <Text style={styles.restTimerBtnText}>60s</Text>
+                    <Text style={styles.restTimerBtnText}>{formatRestBadge(restSec)}</Text>
                   </TouchableOpacity>
                 )}
               </View>
             )}
 
+            {/* Timed-Only Action Pill */}
             {hasDuration && onTimer && !hasSets && !isWarmCool && (
               <View style={styles.trackerRow}>
                 <TouchableOpacity
@@ -514,29 +522,32 @@ export default function ExerciseItem({ exercise, index, total, onTimer }) {
                     Haptics.selectionAsync();
                     onTimer(exerciseDuration);
                   }}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
                 >
-                  <Ionicons name="timer-outline" size={13} color={THEME.cyan} />
-                  <Text style={styles.durationBtnText}>Start {exerciseDuration} Timer</Text>
+                  <Ionicons name="play" size={11} color={THEME.cyan} />
+                  <Text style={styles.durationBtnText}>Start {exerciseDuration}</Text>
                 </TouchableOpacity>
               </View>
             )}
+
+            {/* Seamless Integrated Set & Weight Logger */}
+            {showSetTable && hasSets && (
+              <SetLoggerTable
+                targetSetsCount={targetSetsCount}
+                loggedSets={loggedSets}
+                effectiveSetsDone={effectiveSetsDone}
+                prevSessionSets={prevSessionSets}
+                setInputs={setInputs}
+                onInputChange={handleSetInputChange}
+                onToggleSet={handleToggleSet}
+                exercise={exercise}
+                weekInPhase={weekInPhase}
+                onTimer={onTimer}
+              />
+            )}
           </View>
         )}
-      </Animated.View>
-
-      {showSetTable && hasSets && (
-        <SetLoggerTable
-          targetSetsCount={targetSetsCount}
-          loggedSets={loggedSets}
-          prevSessionSets={prevSessionSets}
-          setInputs={setInputs}
-          onInputChange={handleSetInputChange}
-          onToggleSet={handleToggleSet}
-          exercise={exercise}
-          onTimer={onTimer}
-        />
-      )}
+      </View>
 
       <ExerciseSwapModal
         visible={showSwapModal}
@@ -563,53 +574,51 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.card,
     borderRadius: RADII.lg,
     padding: SPACING.md,
-    marginBottom: SPACING.sm,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: THEME.cardBorder,
-    ...SHADOWS.sm,
-  },
-  routineCardContainer: {
-    flexDirection: 'column',
   },
   containerDone: {
-    backgroundColor: 'rgba(16, 185, 129, 0.04)',
-    borderColor: 'rgba(16, 185, 129, 0.22)',
+    backgroundColor: 'rgba(16, 185, 129, 0.035)',
+    borderColor: 'rgba(16, 185, 129, 0.18)',
   },
   containerWarmCool: {
     backgroundColor: THEME.panel,
-    borderColor: THEME.border,
+    borderColor: THEME.borderSubtle,
+    paddingVertical: 12,
   },
   containerWarmUp: {
-    borderColor: THEME.orange + '33',
+    borderColor: 'rgba(245, 158, 11, 0.18)',
   },
   containerCoolDown: {
-    borderColor: THEME.cyan + '33',
+    borderColor: 'rgba(56, 189, 248, 0.18)',
   },
-  cardContentWrapper: {
+  cardInner: {
     width: '100%',
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     width: '100%',
   },
   mainTouchable: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingRight: 8,
   },
   checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 7,
     borderWidth: 1.5,
     borderColor: THEME.borderLight,
-    marginRight: 10,
+    marginRight: 12,
+    marginTop: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: THEME.surfaceSubtle,
   },
   checkboxDone: {
     backgroundColor: THEME.emerald,
@@ -618,21 +627,31 @@ const styles = StyleSheet.create({
   titleArea: {
     flex: 1,
   },
+  topTagsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+    flexWrap: 'wrap',
+  },
+  muscleLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: THEME.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  rirBadge: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
   name: {
     color: THEME.text,
     fontSize: FONTS.md,
     fontWeight: '700',
+    lineHeight: 20,
   },
   nameDone: {
-    color: THEME.textMuted,
-    textDecorationLine: 'line-through',
-  },
-  nameDetail: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
-    marginTop: 2,
-  },
-  nameDetailDone: {
     color: THEME.textMuted,
     textDecorationLine: 'line-through',
   },
@@ -641,6 +660,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: 3,
+    flexWrap: 'wrap',
   },
   metaText: {
     fontSize: 12,
@@ -651,11 +671,29 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
     textDecorationLine: 'line-through',
   },
+  actions: {
+    flexDirection: 'row',
+    gap: 2,
+    alignItems: 'center',
+  },
+  ghostBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ghostBtnActive: {
+    backgroundColor: THEME.primary + '16',
+  },
+  ghostBtnNote: {
+    backgroundColor: THEME.orange + '16',
+  },
   trackerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 12,
     marginLeft: 36,
   },
   setChipsRow: {
@@ -663,21 +701,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     flexWrap: 'wrap',
+    flex: 1,
+    paddingRight: 8,
   },
   setChip: {
-    minWidth: 42,
+    minWidth: 38,
     height: 30,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: THEME.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.borderSubtle,
   },
   setChipDone: {
     backgroundColor: 'rgba(16, 185, 129, 0.14)',
-    borderColor: 'rgba(16, 185, 129, 0.45)',
+    borderColor: 'rgba(16, 185, 129, 0.40)',
   },
   setChipText: {
     fontSize: 12,
@@ -695,52 +735,29 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 10,
     borderRadius: 8,
-    backgroundColor: THEME.orange + '14',
+    backgroundColor: THEME.orange + '12',
     borderWidth: 1,
-    borderColor: THEME.orange + '44',
+    borderColor: THEME.orange + '32',
   },
   restTimerBtnText: {
     color: THEME.orange,
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   durationBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     height: 30,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     borderRadius: 8,
     backgroundColor: THEME.cyan + '14',
     borderWidth: 1,
-    borderColor: THEME.cyan + '44',
+    borderColor: THEME.cyan + '33',
   },
   durationBtnText: {
     color: THEME.cyan,
     fontSize: 11.5,
     fontWeight: '700',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'center',
-  },
-  actionBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: THEME.cardBorder,
-  },
-  actionBtnActive: {
-    borderColor: THEME.emerald,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-  },
-  actionBtnActiveNote: {
-    borderColor: THEME.orange,
-    backgroundColor: THEME.orange + '14',
   },
 });

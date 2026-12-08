@@ -205,12 +205,14 @@ export default function DietScreen() {
           <View style={styles.periodizationLeft}>
             <View style={[styles.periodizationDot, { backgroundColor: isMaintenance ? THEME.maintenance : THEME.deficit }]} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.periodizationTitle, { color: isMaintenance ? THEME.maintenance : THEME.deficit }]} numberOfLines={1}>
-                {isMaintenance ? '⚡ Maintenance & Recovery · Refeed' : `🔥 Program Phase · ${periodization.phaseName}`}
-              </Text>
-              <Text style={styles.periodizationSub} numberOfLines={1}>
-                {isMaintenance ? 'Refuel muscle glycogen & recovery' : `${activeTargets.calories || 1500} kcal target · ${periodization.objective || 'Active training fuel'}`}
-              </Text>
+                <Text style={styles.periodizationTitle} numberOfLines={1}>
+                  <Text style={{ color: isMaintenance ? THEME.maintenance : THEME.deficit }}>
+                    {isMaintenance ? '⚡ Maintenance Refeed' : `🔥 ${periodization.phaseName}`}
+                  </Text>
+                </Text>
+                <Text style={styles.periodizationSub} numberOfLines={1}>
+                  {activeTargets.calories || 1500} kcal · {periodization.objective || 'Active nutrition'}
+                </Text>
             </View>
           </View>
           <Ionicons name="information-circle-outline" size={18} color={isMaintenance ? THEME.maintenance : THEME.deficit} />
@@ -387,24 +389,24 @@ export default function DietScreen() {
               <View style={styles.periodComparisonCard}>
                 <View style={styles.periodCol}>
                   <Text style={[styles.periodColHead, { color: THEME.orange }]}>2-Week Deficit</Text>
-                  <Text style={styles.periodMetric}>1500 kcal</Text>
-                  <Text style={styles.periodSubMetric}>93g Protein (1.5g/kg)</Text>
-                  <Text style={styles.periodSubMetric}>43.4g Fat (0.7g/kg)</Text>
-                  <Text style={styles.periodSubMetric}>184.3g Carbs</Text>
-                  <Text style={styles.periodSubMetric}>21g Fiber</Text>
-                  <Text style={styles.periodDesc}>Triggers steady fat oxidation without losing muscle mass.</Text>
+                  <Text style={styles.periodMetric}>{customPlan?.targets?.deficit?.calories || targetCals} kcal</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.deficit?.protein || targetPro}g Protein</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.deficit?.fats || targetFats}g Fat</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.deficit?.carbs || Math.round(targetCarbs)}g Carbs</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.deficit?.fiber || targetFiber}g Fiber</Text>
+                  <Text style={styles.periodDesc}>Triggers steady fat oxidation while protecting lean muscle.</Text>
                 </View>
 
                 <View style={styles.periodDivider} />
 
                 <View style={styles.periodCol}>
                   <Text style={[styles.periodColHead, { color: THEME.maintenance }]}>1-Week Refeed</Text>
-                  <Text style={styles.periodMetric}>~1920 kcal</Text>
-                  <Text style={styles.periodSubMetric}>93g Protein (1.5g/kg)</Text>
-                  <Text style={styles.periodSubMetric}>46.5g Fat (0.75g/kg)</Text>
-                  <Text style={styles.periodSubMetric}>283g Carbs (+90g)</Text>
-                  <Text style={styles.periodSubMetric}>27g Fiber</Text>
-                  <Text style={styles.periodDesc}>Restores leptin, boosts thyroid (T3), and fuels Peak Overload training.</Text>
+                  <Text style={styles.periodMetric}>~{customPlan?.targets?.maintenance?.calories || Math.round((customPlan?.targets?.deficit?.calories || targetCals) + 420)} kcal</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.maintenance?.protein || targetPro}g Protein</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.maintenance?.fats || targetFats}g Fat</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.maintenance?.carbs || Math.round(targetCarbs + 95)}g Carbs</Text>
+                  <Text style={styles.periodSubMetric}>{customPlan?.targets?.maintenance?.fiber || Math.round(targetFiber + 5)}g Fiber</Text>
+                  <Text style={styles.periodDesc}>Restores glycogen & hormones to fuel Peak Overload lifts.</Text>
                 </View>
               </View>
 

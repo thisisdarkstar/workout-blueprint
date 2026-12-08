@@ -295,7 +295,7 @@ export default function SettingsScreen({ navigation }) {
           />
           <InfoRow
             label="Frequency & Split"
-            value={`${userProfile?.daysPerWeek || 4} Days/wk · ${SPLIT_OPTIONS.find(s => s.id === userProfile?.split)?.label || 'Upper / Lower'}`}
+            value={`${userProfile?.daysPerWeek || 6} Days/wk · ${SPLIT_OPTIONS.find(s => s.id === (userProfile?.split || userProfile?.splitType))?.label || 'Push / Pull / Legs + Abs'}`}
           />
           <InfoRow
             label="Experience"
@@ -307,7 +307,7 @@ export default function SettingsScreen({ navigation }) {
           />
           <InfoRow
             label="Biometrics"
-            value={`${userProfile?.gender === 'female' ? 'Female ♀' : 'Male ♂'} · ${userProfile?.age || 25} yrs · ${userProfile?.height || 175} cm · ${userProfile?.weight || 72} kg`}
+            value={`${userProfile?.gender === 'female' ? 'Female ♀' : 'Male ♂'} · ${userProfile?.age || 25} yrs · ${userProfile?.height || 175} cm · ${userProfile?.weight || 62} kg`}
           />
           {customPlan?.targets ? (
             <>

@@ -9,28 +9,28 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { THEME, FONTS } from '../../constants/theme';
+import { THEME } from '../../constants/theme';
 
 const TAB_CONFIG = {
   Workout: {
-    label: 'Workout',
+    label: 'Train',
     activeIcon: 'barbell',
     inactiveIcon: 'barbell-outline',
   },
   Diet: {
     label: 'Nutrition',
-    activeIcon: 'restaurant',
-    inactiveIcon: 'restaurant-outline',
+    activeIcon: 'nutrition',
+    inactiveIcon: 'nutrition-outline',
   },
   Stats: {
-    label: 'Analytics',
+    label: 'Progress',
     activeIcon: 'stats-chart',
     inactiveIcon: 'stats-chart-outline',
   },
   Settings: {
-    label: 'Settings',
-    activeIcon: 'settings-sharp',
-    inactiveIcon: 'settings-outline',
+    label: 'Program',
+    activeIcon: 'options',
+    inactiveIcon: 'options-outline',
   },
 };
 
@@ -41,19 +41,16 @@ function TabItem({ route, isFocused, onPress, onLongPress }) {
     inactiveIcon: 'apps-outline',
   };
 
-  const scaleAnim = useRef(new Animated.Value(isFocused ? 1 : 0.94)).current;
+  const scaleAnim = useRef(new Animated.Value(isFocused ? 1 : 0.96)).current;
 
   useEffect(() => {
     Animated.spring(scaleAnim, {
-      toValue: isFocused ? 1 : 0.94,
-      friction: 7,
-      tension: 110,
+      toValue: isFocused ? 1 : 0.96,
+      friction: 8,
+      tension: 120,
       useNativeDriver: true,
     }).start();
   }, [isFocused]);
-
-  const activeColor = THEME.primary;
-  const inactiveColor = THEME.textMuted;
 
   return (
     <TouchableOpacity
@@ -63,7 +60,7 @@ function TabItem({ route, isFocused, onPress, onLongPress }) {
       testID={`tab-${route.name.toLowerCase()}`}
       onPress={onPress}
       onLongPress={onLongPress}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
       style={styles.tabButton}
     >
       <Animated.View
@@ -75,20 +72,20 @@ function TabItem({ route, isFocused, onPress, onLongPress }) {
       >
         <Ionicons
           name={isFocused ? config.activeIcon : config.inactiveIcon}
-          size={20}
-          color={isFocused ? activeColor : inactiveColor}
+          size={19}
+          color={isFocused ? THEME.primary : THEME.tabBarInactive}
         />
+        <Text
+          style={[
+            styles.tabLabel,
+            { color: isFocused ? THEME.text : THEME.tabBarInactive },
+            isFocused && styles.tabLabelActive,
+          ]}
+          numberOfLines={1}
+        >
+          {config.label}
+        </Text>
       </Animated.View>
-      <Text
-        style={[
-          styles.tabLabel,
-          { color: isFocused ? THEME.text : inactiveColor },
-          isFocused && styles.tabLabelActive,
-        ]}
-        numberOfLines={1}
-      >
-        {config.label}
-      </Text>
     </TouchableOpacity>
   );
 }
@@ -105,10 +102,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
 
   return (
     <View
-      style={[
-        styles.floatingContainer,
-        { bottom: bottomMargin },
-      ]}
+      style={[styles.floatingContainer, { bottom: bottomMargin }]}
       pointerEvents="box-none"
     >
       <View style={styles.floatingBar}>
@@ -153,43 +147,42 @@ export default function FloatingTabBar({ state, descriptors, navigation }) {
 const styles = StyleSheet.create({
   floatingContainer: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 18,
+    right: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   floatingBar: {
     width: '100%',
-    maxWidth: 480,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: THEME.panelGlass,
+    maxWidth: 460,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: THEME.tabBarBg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: THEME.cardBorder,
-    elevation: 8,
+    borderColor: THEME.tabBarBorder,
+    elevation: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    height: '100%',
   },
   pillContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    borderRadius: 16,
-    marginBottom: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
+    gap: 2,
   },
   pillActive: {
     backgroundColor: THEME.tabBarActivePill,
@@ -197,7 +190,7 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontSize: 10,
     fontWeight: '500',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
   },
   tabLabelActive: {
     fontWeight: '700',

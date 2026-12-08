@@ -1,52 +1,78 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal,
-  ScrollView, Animated, useWindowDimensions,
+  ScrollView, Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
-import { PHASES, DAY_TYPES, getPhase } from '../data/workoutData';
+import { PHASES, getPhase } from '../data/workoutData';
 import { getDietPeriodization, PROGRESSION_WAVES } from '../utils/planGenerator';
 
 const DAY_ABBR = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-function DayPillItem({ abbr, di, isSelected, isToday, isRest, hasCompletion, phaseColor, pillWidth, onPress }) {
-  const scaleAnim = useRef(new Animated.Value(isSelected ? 1.02 : 0.98)).current;
+function getSplitTag(daySlot, isRest) {
+  if (isRest) return 'Rest';
+  const t = String(daySlot?.type || '').toLowerCase();
+  if (t.startsWith('push')) return 'Push';
+  if (t.startsWith('pull')) return 'Pull';
+  if (t.startsWith('legs') || t.startsWith('lower')) return 'Legs';
+  if (t.startsWith('upper')) return 'Upp';
+  if (t.startsWith('fullbody')) return 'Full';
+  if (t.startsWith('boxing')) return 'Box';
+  return 'Train';
+}
+
+function DayPillItem({ abbr, splitTag, isSelected, isToday, isRest, hasCompletion, onPress }) {
+  const scaleAnim = useRef(new Animated.Value(isSelected ? 1 : 0.97)).current;
 
   useEffect(() => {
     Animated.spring(scaleAnim, {
-      toValue: isSelected ? 1.02 : 0.98,
-      friction: 7,
-      tension: 130,
+      toValue: isSelected ? 1 : 0.97,
+      friction: 8,
+      tension: 140,
       useNativeDriver: true,
     }).start();
   }, [isSelected]);
 
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+    <Animated.View style={[styles.dayPillWrap, { transform: [{ scale: scaleAnim }] }]}>
       <TouchableOpacity
         style={[
           styles.dayPill,
-          { width: pillWidth },
-          isSelected && { backgroundColor: THEME.primary, borderColor: THEME.primary },
-          !isSelected && isToday && { borderColor: THEME.primary, borderWidth: 1.2 },
+          isSelected && styles.dayPillSelected,
+          !isSelected && isToday && styles.dayPillToday,
           isRest && !isSelected && styles.dayPillRest,
         ]}
         onPress={onPress}
-        activeOpacity={0.7}
+        activeOpacity={0.75}
       >
-        <Text style={[styles.dayAbbr, isSelected && styles.dayAbbrSelected]}>
+        <Text style={[
+          styles.dayAbbr,
+          isSelected && styles.dayAbbrSelected,
+          isRest && !isSelected && { color: THEME.textMuted },
+        ]}>
           {abbr}
         </Text>
-        {isRest && !isSelected ? (
-          <Text style={styles.restIndicatorText}>REST</Text>
-        ) : hasCompletion ? (
-          <View style={[styles.completionDot, isSelected ? styles.completionDotSelected : { backgroundColor: THEME.emerald }]} />
+
+        {hasCompletion ? (
+          <View style={[
+            styles.completionDot,
+            { backgroundColor: isSelected ? '#08090d' : THEME.emerald },
+          ]} />
         ) : (
-          <View style={{ width: 4, height: 4 }} />
+          <Text
+            style={[
+              styles.splitMiniText,
+              isSelected && styles.splitMiniTextSelected,
+              isRest && !isSelected && { color: THEME.textMuted, opacity: 0.7 },
+            ]}
+            numberOfLines={1}
+          >
+            {splitTag}
+          </Text>
         )}
       </TouchableOpacity>
     </Animated.View>
@@ -57,18 +83,15 @@ export default function DayNavigator() {
   const {
     currentWeek, currentDay, totalWeeks,
     navigateToDay, goToToday, startDate,
-    weekCompletionDays, getEffectivePhases, getEffectiveWorkout,
+    weekCompletionDays, getEffectivePhases,
     customPlan, isEffectiveRest, userProfile,
   } = useApp();
   const navigation = useNavigation();
-  const { width: windowWidth } = useWindowDimensions();
   const [modalVisible, setModalVisible] = useState(false);
-  const dayScrollRef = useRef(null);
 
   const effectivePhases = getEffectivePhases();
   const phase = getPhase(currentWeek);
   const phaseInfo = effectivePhases[phase] || PHASES[phase];
-  const workoutInfo = getEffectiveWorkout(currentWeek, currentDay);
 
   const activeGoal = userProfile?.goal || customPlan?.profile?.goal || 'loss';
   const weekInPhase = ((currentWeek - 1) % 4) + 1;
@@ -87,12 +110,6 @@ export default function DayNavigator() {
     return currentWeek === todayWeek;
   })();
 
-  const calculatedPillWidth = Math.max(42, Math.min(50, Math.floor((windowWidth - 32 - 36) / 7)));
-
-  useEffect(() => {
-    dayScrollRef.current?.scrollTo({ x: currentDay * (calculatedPillWidth + 6), animated: true });
-  }, [currentDay, calculatedPillWidth]);
-
   function prevWeek() {
     if (currentWeek > 1) navigateToDay(currentWeek - 1, currentDay);
   }
@@ -100,21 +117,22 @@ export default function DayNavigator() {
     if (currentWeek < totalWeeks) navigateToDay(currentWeek + 1, currentDay);
   }
 
+  const schedule = customPlan?.weeklySchedule || [];
+
   return (
     <>
       <View style={styles.container}>
-        {/* Sleek unified header bar */}
+        {/* Minimal header row */}
         <View style={styles.headerBar}>
           <TouchableOpacity
-            style={[styles.phaseCapsule, { backgroundColor: phaseInfo.color + '15', borderColor: phaseInfo.color + '33' }]}
+            style={[styles.phaseCapsule, { borderColor: phaseInfo.color + '30' }]}
             onPress={() => setModalVisible(true)}
             activeOpacity={0.7}
           >
             <View style={[styles.phaseDot, { backgroundColor: phaseInfo.color }]} />
             <Text style={[styles.phaseNameText, { color: phaseInfo.color }]}>
-              {phaseInfo.name}
+              Ph {phase}
             </Text>
-            <Ionicons name="chevron-down" size={11} color={phaseInfo.color} />
           </TouchableOpacity>
 
           <View style={styles.weekNavigator}>
@@ -122,9 +140,9 @@ export default function DayNavigator() {
               onPress={prevWeek}
               disabled={currentWeek === 1}
               style={[styles.weekArrow, currentWeek === 1 && styles.arrowDisabled]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="chevron-back" size={16} color={currentWeek === 1 ? THEME.textMuted : THEME.primary} />
+              <Ionicons name="chevron-back" size={16} color={currentWeek === 1 ? THEME.textMuted : THEME.textSecondary} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -134,12 +152,10 @@ export default function DayNavigator() {
             >
               <Text style={styles.weekTitleText}>
                 Week {currentWeek}
-                <Text style={styles.weekTotalText}> / {totalWeeks}</Text>
+                <Text style={styles.weekTotalText}>/{totalWeeks}</Text>
               </Text>
               <View style={styles.waveSubRow}>
-                <Text style={styles.waveSubText}>
-                  {progressionWave.label}
-                </Text>
+                <Text style={styles.waveSubText}>{progressionWave.label}</Text>
                 <Text style={styles.waveDot}>·</Text>
                 <Text style={[styles.dietSubText, { color: dietPeriodization.tagColor }]}>
                   {dietPeriodization.isMaintenance ? 'Refeed' : 'Deficit'}
@@ -151,9 +167,9 @@ export default function DayNavigator() {
               onPress={nextWeek}
               disabled={currentWeek === totalWeeks}
               style={[styles.weekArrow, currentWeek === totalWeeks && styles.arrowDisabled]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="chevron-forward" size={16} color={currentWeek === totalWeeks ? THEME.textMuted : THEME.primary} />
+              <Ionicons name="chevron-forward" size={16} color={currentWeek === totalWeeks ? THEME.textMuted : THEME.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -163,40 +179,41 @@ export default function DayNavigator() {
                 <Text style={styles.todayChipText}>Today</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.gearBtn} onPress={() => navigation.navigate('Settings')}>
-              <Ionicons name="settings-outline" size={18} color={THEME.textSecondary} />
+            <TouchableOpacity
+              style={styles.gearBtn}
+              onPress={() => navigation.navigate('Settings')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="options-outline" size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Horizontal day strip */}
-        <ScrollView
-          ref={dayScrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dayStrip}
-        >
-          {DAY_ABBR.map((abbr, di) => (
-            <DayPillItem
-              key={di}
-              abbr={abbr}
-              di={di}
-              isSelected={di === currentDay}
-              isToday={di === todayDay && isOnToday}
-              isRest={isEffectiveRest ? isEffectiveRest(di) : di === 6}
-              hasCompletion={weekCompletionDays.has(di)}
-              phaseColor={phaseInfo.color}
-              pillWidth={calculatedPillWidth}
-              onPress={() => {
-                Haptics.selectionAsync();
-                navigateToDay(currentWeek, di);
-              }}
-            />
-          ))}
-        </ScrollView>
+        {/* Perfectly balanced 7-day bar */}
+        <View style={styles.dayStrip}>
+          {DAY_ABBR.map((abbr, di) => {
+            const isRest = isEffectiveRest ? isEffectiveRest(di) : di === 6;
+            const splitTag = getSplitTag(schedule[di], isRest);
+            return (
+              <DayPillItem
+                key={di}
+                abbr={abbr}
+                splitTag={splitTag}
+                isSelected={di === currentDay}
+                isToday={di === todayDay && isOnToday}
+                isRest={isRest}
+                hasCompletion={weekCompletionDays.has(di)}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  navigateToDay(currentWeek, di);
+                }}
+              />
+            );
+          })}
+        </View>
       </View>
 
-      {/* Calendar modal for week jumping */}
+      {/* Program Timeline Modal */}
       <Modal
         visible={modalVisible}
         transparent
@@ -208,7 +225,7 @@ export default function DayNavigator() {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Program Timeline</Text>
-                <Text style={styles.modalSub}>16-Week Periodized Plan · 2:1 Diet Cycles</Text>
+                <Text style={styles.modalSub}>16-Week Periodization · 2:1 Nutrition Cycles</Text>
               </View>
               <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
                 <Ionicons name="close" size={20} color={THEME.textSecondary} />
@@ -231,7 +248,7 @@ export default function DayNavigator() {
                     key={w}
                     style={[
                       styles.calWeekRow,
-                      isSelected && { backgroundColor: phColor + '14', borderColor: phColor + '44' },
+                      isSelected && { backgroundColor: phColor + '12', borderColor: phColor + '44' },
                     ]}
                     onPress={() => {
                       Haptics.selectionAsync();
@@ -246,7 +263,7 @@ export default function DayNavigator() {
                         <Text style={[styles.calWeekLabel, isSelected && { color: phColor }]}>
                           Week {w}
                         </Text>
-                        <View style={[styles.microBadge, { backgroundColor: wDiet.tagColor + '18' }]}>
+                        <View style={[styles.microBadge, { backgroundColor: wDiet.tagColor + '16' }]}>
                           <Text style={[styles.microBadgeText, { color: wDiet.tagColor }]}>
                             {wDiet.shortTag}
                           </Text>
@@ -272,11 +289,10 @@ export default function DayNavigator() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: THEME.panel,
+    backgroundColor: THEME.background,
     borderBottomWidth: 1,
     borderBottomColor: THEME.borderSubtle,
-    paddingBottom: 4,
-    ...SHADOWS.sm,
+    paddingBottom: 10,
   },
   headerBar: {
     flexDirection: 'row',
@@ -284,15 +300,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
-    paddingBottom: 6,
+    paddingBottom: 10,
   },
   phaseCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: RADII.pill,
+    backgroundColor: THEME.card,
     borderWidth: 1,
   },
   phaseDot: {
@@ -301,14 +318,14 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   phaseNameText: {
-    fontSize: FONTS.xs,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   weekNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   weekArrow: {
     padding: 4,
@@ -324,6 +341,7 @@ const styles = StyleSheet.create({
     color: THEME.text,
     fontSize: FONTS.sm,
     fontWeight: '700',
+    letterSpacing: 0.1,
   },
   weekTotalText: {
     color: THEME.textMuted,
@@ -352,15 +370,13 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   todayChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: RADII.pill,
     backgroundColor: THEME.primary + '18',
-    borderWidth: 1,
-    borderColor: THEME.primary + '44',
   },
   todayChipText: {
     color: THEME.primary,
@@ -368,14 +384,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   gearBtn: {
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: THEME.card,
+    borderWidth: 1,
+    borderColor: THEME.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   dayStrip: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
+    flexDirection: 'row',
+    paddingHorizontal: SPACING.md,
     gap: 6,
-    justifyContent: 'center',
+  },
+  dayPillWrap: {
+    flex: 1,
   },
   dayPill: {
     height: 48,
@@ -385,37 +410,42 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.card,
     borderWidth: 1,
     borderColor: THEME.cardBorder,
-    gap: 2,
+    gap: 3,
+  },
+  dayPillSelected: {
+    backgroundColor: THEME.primary,
+    borderColor: THEME.primary,
+  },
+  dayPillToday: {
+    borderColor: THEME.primary + '77',
   },
   dayPillRest: {
     backgroundColor: THEME.panel,
     borderColor: THEME.borderSubtle,
   },
   dayAbbr: {
-    color: THEME.textSecondary,
-    fontSize: FONTS.xs,
+    color: THEME.text,
+    fontSize: 12,
     fontWeight: '700',
   },
   dayAbbrSelected: {
-    color: '#090a0f',
+    color: '#08090d',
     fontWeight: '800',
   },
-  restIndicatorText: {
+  splitMiniText: {
     color: THEME.textMuted,
-    fontSize: 7.5,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontSize: 8.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+  },
+  splitMiniTextSelected: {
+    color: 'rgba(8, 9, 13, 0.78)',
+    fontWeight: '700',
   },
   completionDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-  },
-  completionDotSelected: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#090a0f',
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
 
   modalOverlay: {

@@ -15,6 +15,7 @@ import {
   DIET_PREFERENCES,
   calculateTargets,
   calculateBMI,
+  buildWeeklySchedule,
 } from '../../utils/planGenerator';
 
 export default function RegeneratePlanModal({
@@ -23,31 +24,31 @@ export default function RegeneratePlanModal({
   userProfile,
   onSave,
 }) {
-  const [editGoal, setEditGoal] = useState(userProfile?.goal || 'muscle');
-  const [editTargetChange, setEditTargetChange] = useState(String(userProfile?.targetChangeKg || '3'));
+  const [editGoal, setEditGoal] = useState(userProfile?.goal || 'loss');
+  const [editTargetChange, setEditTargetChange] = useState(String(userProfile?.targetChangeKg || '5'));
   const [editGender, setEditGender] = useState(userProfile?.gender || 'male');
   const [editAge, setEditAge] = useState(String(userProfile?.age || '25'));
   const [editHeight, setEditHeight] = useState(String(userProfile?.height || '175'));
-  const [editWeight, setEditWeight] = useState(String(userProfile?.weight || '72'));
+  const [editWeight, setEditWeight] = useState(String(userProfile?.weight || '62'));
   const [editActivityLevel, setEditActivityLevel] = useState(userProfile?.activityLevel || 'moderate');
   const [editEquipment, setEditEquipment] = useState(userProfile?.equipment || 'full_gym');
-  const [editDaysPerWeek, setEditDaysPerWeek] = useState(userProfile?.daysPerWeek || 4);
-  const [editSplit, setEditSplit] = useState(userProfile?.split || 'upper_lower');
+  const [editDaysPerWeek, setEditDaysPerWeek] = useState(userProfile?.daysPerWeek || 6);
+  const [editSplit, setEditSplit] = useState(userProfile?.split || userProfile?.splitType || 'ppl');
   const [editExperience, setEditExperience] = useState(userProfile?.experience || 'intermediate');
   const [editDietPreference, setEditDietPreference] = useState(userProfile?.dietPreference || 'high_protein');
 
   useEffect(() => {
     if (userProfile) {
-      setEditGoal(userProfile.goal || 'muscle');
-      setEditTargetChange(String(userProfile.targetChangeKg || '3'));
+      setEditGoal(userProfile.goal || 'loss');
+      setEditTargetChange(String(userProfile.targetChangeKg || '5'));
       setEditGender(userProfile.gender || 'male');
       setEditAge(String(userProfile.age || '25'));
       setEditHeight(String(userProfile.height || '175'));
-      setEditWeight(String(userProfile.weight || '72'));
+      setEditWeight(String(userProfile.weight || '62'));
       setEditActivityLevel(userProfile.activityLevel || 'moderate');
       setEditEquipment(userProfile.equipment || 'full_gym');
-      setEditDaysPerWeek(userProfile.daysPerWeek || 4);
-      setEditSplit(userProfile.split || 'upper_lower');
+      setEditDaysPerWeek(userProfile.daysPerWeek || 6);
+      setEditSplit(userProfile.split || userProfile.splitType || 'ppl');
       setEditExperience(userProfile.experience || 'intermediate');
       setEditDietPreference(userProfile.dietPreference || 'high_protein');
     }
@@ -58,7 +59,7 @@ export default function RegeneratePlanModal({
   }
 
   const activeEditGoalConfig = useMemo(() => {
-    return GOALS.find(g => g.id === editGoal) || GOALS[1];
+    return GOALS.find(g => g.id === editGoal) || GOALS[0];
   }, [editGoal]);
 
   const previewProfile = useMemo(() => ({
@@ -68,11 +69,12 @@ export default function RegeneratePlanModal({
     gender: editGender,
     age: parseInt(editAge, 10) || 25,
     height: parseFloat(editHeight) || 175,
-    weight: parseFloat(editWeight) || 70,
+    weight: parseFloat(editWeight) || 62,
     activityLevel: editActivityLevel,
     equipment: editEquipment,
     daysPerWeek: editDaysPerWeek,
     split: editSplit,
+    splitType: editSplit,
     experience: editExperience,
     dietPreference: editDietPreference,
   }), [
@@ -90,6 +92,8 @@ export default function RegeneratePlanModal({
     editExperience,
     editDietPreference,
   ]);
+
+  const previewSchedule = useMemo(() => buildWeeklySchedule(editSplit, editDaysPerWeek), [editSplit, editDaysPerWeek]);
 
   const previewTargets = useMemo(() => calculateTargets(previewProfile), [previewProfile]);
   const previewBMI = useMemo(() => calculateBMI(previewProfile.weight, previewProfile.height), [previewProfile.weight, previewProfile.height]);
@@ -139,6 +143,11 @@ export default function RegeneratePlanModal({
             <View style={styles.goalPillsRow}>
               {GOALS.map(g => {
                 const isSel = editGoal === g.id;
+                const shortLabel =
+                  g.id === 'loss' ? 'Fat Loss'
+                    : g.id === 'muscle' ? 'Muscle'
+                    : g.id === 'gain' ? 'Mass Gain'
+                    : 'Stamina';
                 return (
                   <TouchableOpacity
                     key={g.id}
@@ -152,9 +161,9 @@ export default function RegeneratePlanModal({
                       setEditTargetChange(String(g.defaultTargetKg));
                     }}
                   >
-                    <Ionicons name={g.icon} size={16} color={isSel ? g.color : THEME.textSecondary} />
-                    <Text style={[styles.goalPillText, isSel && { color: g.color, fontWeight: 'bold' }]}>
-                      {g.title.split(' ')[0]}
+                    <Ionicons name={g.icon} size={14} color={isSel ? g.color : THEME.textSecondary} />
+                    <Text style={[styles.goalPillText, isSel && { color: g.color, fontWeight: 'bold' }]} numberOfLines={1}>
+                      {shortLabel}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -217,6 +226,22 @@ export default function RegeneratePlanModal({
                   </TouchableOpacity>
                 );
               })}
+            </View>
+
+            {/* Live Weekly Schedule Preview */}
+            <View style={styles.schedulePreviewCard}>
+              <Text style={styles.schedulePreviewHead}>Weekly Schedule Preview</Text>
+              {previewSchedule.map((slot, idx) => (
+                <View key={idx} style={styles.schedulePreviewRow}>
+                  <Text style={styles.schedulePreviewDay}>{slot.day.slice(0, 3)}</Text>
+                  <Text
+                    style={[styles.schedulePreviewTitle, slot.isRest && { color: THEME.textMuted }]}
+                    numberOfLines={1}
+                  >
+                    {slot.label}
+                  </Text>
+                </View>
+              ))}
             </View>
 
             {/* Diet Preference */}
@@ -381,7 +406,7 @@ export default function RegeneratePlanModal({
               <Ionicons name="checkmark" size={20} color={THEME.background} />
               <Text style={styles.saveProfileBtnText}>Regenerate & Apply Plan</Text>
             </TouchableOpacity>
-            <View style={{ height: 30 }} />
+            <View style={{ height: 48 }} />
           </ScrollView>
         </View>
       </View>
@@ -497,6 +522,40 @@ const styles = StyleSheet.create({
   previewNumVal: { fontSize: FONTS.xl, fontWeight: 'bold' },
   previewNumLbl: { color: THEME.textSecondary, fontSize: FONTS.xs, marginTop: 2 },
   previewSub: { color: THEME.textMuted, fontSize: FONTS.xs, textAlign: 'center', marginTop: SPACING.xs },
+  schedulePreviewCard: {
+    backgroundColor: THEME.card,
+    borderRadius: RADII.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    marginBottom: SPACING.md,
+  },
+  schedulePreviewHead: {
+    color: THEME.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  schedulePreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 3,
+    gap: 8,
+  },
+  schedulePreviewDay: {
+    color: THEME.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    width: 30,
+  },
+  schedulePreviewTitle: {
+    color: THEME.text,
+    fontSize: 11.5,
+    fontWeight: '500',
+    flex: 1,
+  },
   saveProfileBtn: {
     flexDirection: 'row',
     alignItems: 'center',

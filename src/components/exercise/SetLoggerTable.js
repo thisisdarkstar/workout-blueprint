@@ -3,54 +3,82 @@ import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { THEME, FONTS, RADII } from '../../constants/theme';
+import { computeOverloadTarget } from '../../utils/planGenerator';
 
 export default function SetLoggerTable({
   targetSetsCount,
   loggedSets = [],
+  effectiveSetsDone = 0,
   prevSessionSets = [],
   setInputs = {},
   onInputChange,
   onToggleSet,
   exercise,
+  weekInPhase = 1,
   onTimer,
 }) {
-  const overloadTip = exercise?.overloadTip || (prevSessionSets.length > 0
-    ? 'Overload: Aim for +1 rep or +2.5kg vs previous session'
-    : 'Baseline: Calibrate weight at RPE 7 with clean form');
+  const overload = computeOverloadTarget(exercise, prevSessionSets, weekInPhase);
+  const bannerText = overload?.detail || exercise?.overloadTip || (
+    prevSessionSets.length > 0
+      ? 'Aim for +1 rep or +2.5kg vs previous session'
+      : 'Baseline: Calibrate clean working weight at target RIR'
+  );
+  const bannerToneColor =
+    overload?.tone === 'emerald' ? THEME.emerald
+      : overload?.tone === 'indigo' ? THEME.accent
+      : THEME.primary;
+
+  const recommendedRestSec = exercise?.restSec || 90;
+  const presets = Array.from(new Set([60, recommendedRestSec, 90, 120, 150]))
+    .sort((a, b) => a - b)
+    .slice(0, 4)
+    .map(sec => ({
+      label: sec >= 120 && sec % 60 === 0 ? `${sec / 60}m` : sec === 150 ? '2m30' : `${sec}s`,
+      val: `${sec} sec`,
+      isRec: sec === recommendedRestSec,
+    }));
 
   return (
-    <View style={styles.setTableCard}>
-      {/* Overload Guidance Banner */}
-      <View style={styles.guidanceBanner}>
-        <Ionicons name="trending-up-outline" size={13} color={THEME.primary} />
-        <Text style={styles.guidanceText} numberOfLines={1}>
-          {overloadTip}
+    <View style={styles.setTableSection}>
+      {/* Live Double Progression Cue */}
+      <View style={[styles.guidanceBanner, { backgroundColor: bannerToneColor + '12', borderColor: bannerToneColor + '28' }]}>
+        <Ionicons name="trending-up-outline" size={14} color={bannerToneColor} />
+        <Text style={[styles.guidanceText, { color: bannerToneColor }]} numberOfLines={2}>
+          {bannerText}
         </Text>
       </View>
 
+      {exercise?.instructions ? (
+        <Text style={styles.cueHint} numberOfLines={2}>
+          Form: {exercise.instructions}
+        </Text>
+      ) : null}
+
       <View style={styles.setTableHeader}>
         <Text style={styles.setColSet}>SET</Text>
-        <Text style={styles.setColPrev}>PREV</Text>
+        <Text style={styles.setColPrev}>LAST</Text>
         <Text style={styles.setColInput}>KG</Text>
         <Text style={styles.setColInput}>REPS</Text>
-        <Text style={styles.setColCheck}>DONE</Text>
+        <Text style={styles.setColCheck}>✓</Text>
       </View>
 
       {Array.from({ length: targetSetsCount }).map((_, setIdx) => {
         const setLog = loggedSets.find(s => s.set_index === setIdx);
-        const isSetDone = setLog?.completed === 1;
+        const isSetDone = loggedSets.length > 0
+          ? setLog?.completed === 1
+          : setIdx < effectiveSetsDone;
         const prevSet = prevSessionSets[setIdx];
         const currentInput = setInputs[setIdx] || { weight: '', reps: '' };
 
         return (
           <View key={setIdx} style={[styles.setTableRow, isSetDone && styles.setTableRowDone]}>
             <View style={styles.setColSet}>
-              <Text style={[styles.setNumText, isSetDone && { color: THEME.primary }]}>{setIdx + 1}</Text>
+              <Text style={[styles.setNumText, isSetDone && { color: THEME.emerald }]}>{setIdx + 1}</Text>
             </View>
 
             <View style={styles.setColPrev}>
               <Text style={styles.setPrevText}>
-                {prevSet ? `${prevSet.weight}kg × ${prevSet.reps}` : '—'}
+                {prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'}
               </Text>
             </View>
 
@@ -72,7 +100,7 @@ export default function SetLoggerTable({
                 style={[styles.setNumberInput, isSetDone && styles.setNumberInputDone]}
                 value={currentInput.reps}
                 onChangeText={v => onInputChange(setIdx, 'reps', v)}
-                placeholder={prevSet?.reps ? String(prevSet.reps) : String(parseInt(exercise.reps) || 10)}
+                placeholder={prevSet?.reps ? String(prevSet.reps) : String(parseInt(exercise.reps, 10) || 10)}
                 placeholderTextColor={THEME.textMuted}
                 keyboardType="number-pad"
                 returnKeyType="done"
@@ -85,12 +113,12 @@ export default function SetLoggerTable({
                 style={[styles.setCheckCircle, isSetDone && styles.setCheckCircleDone]}
                 onPress={() => onToggleSet(setIdx)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
               >
                 <Ionicons
                   name="checkmark"
                   size={13}
-                  color={isSetDone ? '#090a0f' : THEME.textMuted}
+                  color={isSetDone ? '#08090d' : THEME.textMuted}
                 />
               </TouchableOpacity>
             </View>
@@ -98,28 +126,29 @@ export default function SetLoggerTable({
         );
       })}
 
-      {/* Quick Rest Timer Bar */}
+      {/* Science-Based Rest Presets */}
       {onTimer && (
         <View style={styles.tableFooter}>
-          <Text style={styles.tableFooterText}>Rest Interval:</Text>
+          <Text style={styles.tableFooterText}>Rest</Text>
           <View style={styles.restPillGroup}>
-            {[
-              { label: '30s', val: '30 sec' },
-              { label: '60s', val: '60 sec' },
-              { label: '90s', val: '90 sec' },
-              { label: '2m', val: '2 min' },
-            ].map(preset => (
+            {presets.map(preset => (
               <TouchableOpacity
                 key={preset.label}
-                style={styles.tableRestPill}
+                style={[styles.tableRestPill, preset.isRec && styles.tableRestPillRec]}
                 onPress={() => {
                   Haptics.selectionAsync();
                   onTimer(preset.val);
                 }}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
               >
-                <Ionicons name="timer-outline" size={11} color={THEME.primary} />
-                <Text style={styles.tableRestPillText}>{preset.label}</Text>
+                <Ionicons
+                  name="timer-outline"
+                  size={11}
+                  color={preset.isRec ? THEME.orange : THEME.textSecondary}
+                />
+                <Text style={[styles.tableRestPillText, preset.isRec && { color: THEME.orange }]}>
+                  {preset.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -130,31 +159,33 @@ export default function SetLoggerTable({
 }
 
 const styles = StyleSheet.create({
-  setTableCard: {
-    marginTop: 6,
-    marginBottom: 8,
-    borderRadius: RADII.md,
-    backgroundColor: THEME.panel,
-    borderWidth: 1,
-    borderColor: THEME.cardBorder,
-    padding: 10,
-    overflow: 'hidden',
+  setTableSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: THEME.borderSubtle,
   },
   guidanceBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: THEME.primary + '10',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: RADII.sm,
+    borderWidth: 1,
     marginBottom: 8,
   },
   guidanceText: {
-    color: THEME.primary,
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
     flex: 1,
+    lineHeight: 15,
+  },
+  cueHint: {
+    color: THEME.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginBottom: 10,
   },
   setTableHeader: {
     flexDirection: 'row',
@@ -165,7 +196,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   setColSet: {
-    width: 34,
+    width: 30,
     alignItems: 'center',
     justifyContent: 'center',
     color: THEME.textMuted,
@@ -174,7 +205,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   setColPrev: {
-    flex: 1.2,
+    flex: 1.05,
     color: THEME.textMuted,
     fontSize: 10,
     fontWeight: '700',
@@ -203,7 +234,7 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
   },
   setTableRowDone: {
-    backgroundColor: THEME.surfaceSubtle,
+    backgroundColor: 'rgba(16, 185, 129, 0.05)',
   },
   setNumText: {
     color: THEME.textSecondary,
@@ -216,32 +247,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   setNumberInput: {
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: THEME.surfaceHighlight,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: THEME.surface,
     borderWidth: 1,
     borderColor: THEME.borderSubtle,
     color: THEME.text,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     textAlign: 'center',
     marginHorizontal: 3,
     paddingVertical: 0,
+    fontVariant: ['tabular-nums'],
   },
   setNumberInputDone: {
-    backgroundColor: THEME.surfaceSubtle,
+    backgroundColor: 'rgba(16, 185, 129, 0.09)',
+    borderColor: 'rgba(16, 185, 129, 0.35)',
     color: THEME.emerald,
   },
   setCheckCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 1.2,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    borderWidth: 1.3,
     borderColor: THEME.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: THEME.surfaceSubtle,
   },
   setCheckCircleDone: {
     backgroundColor: THEME.emerald,
@@ -251,7 +286,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: THEME.borderSubtle,
@@ -259,25 +294,31 @@ const styles = StyleSheet.create({
   tableFooterText: {
     color: THEME.textMuted,
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   restPillGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   tableRestPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: THEME.surfaceHighlight,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: RADII.sm,
+    backgroundColor: THEME.surface,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: THEME.borderSubtle,
+  },
+  tableRestPillRec: {
+    backgroundColor: THEME.orange + '14',
+    borderColor: THEME.orange + '36',
   },
   tableRestPillText: {
     color: THEME.textSecondary,
-    fontSize: 10,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
 });

@@ -123,11 +123,16 @@ export default function StatsScreen() {
     const colors = {
       Chest: '#38bdf8',
       Back: '#818cf8',
-      Legs: '#10b981',
       Shoulders: '#f59e0b',
-      Arms: '#ec4899',
+      Triceps: '#fb7185',
+      Biceps: '#ec4899',
+      Forearms: '#14b8a6',
+      Legs: '#10b981',
       Core: '#a855f7',
+      'Boxing Skills': '#f97316',
+      'Cardio & Conditioning': '#f43f5e',
       Cardio: '#f43f5e',
+      Arms: '#ec4899',
       Other: '#94a3b8',
     };
 
@@ -717,12 +722,14 @@ function KpiCard({ icon, color, value, label, sub }) {
 
 function detectMuscleGroup(name = '') {
   const n = String(name).toLowerCase();
-  if (n.includes('push') || n.includes('chest') || n.includes('bench') || n.includes('dip')) return 'Chest';
-  if (n.includes('row') || n.includes('pull') || n.includes('chin') || n.includes('lat')) return 'Back';
-  if (n.includes('squat') || n.includes('lunge') || n.includes('leg') || n.includes('calf') || n.includes('thrust')) return 'Legs';
-  if (n.includes('shoulder') || n.includes('press') || n.includes('pike') || n.includes('deltoid')) return 'Shoulders';
-  if (n.includes('curl') || n.includes('tricep') || n.includes('arm')) return 'Arms';
-  if (n.includes('plank') || n.includes('abs') || n.includes('core') || n.includes('hollow')) return 'Core';
+  if (n.includes('tricep') || n.includes('skull') || n.includes('pushdown') || n.includes('close-grip') || (n.includes('dip') && !n.includes('chest'))) return 'Triceps';
+  if (n.includes('wrist') || n.includes('forearm') || n.includes('reverse curl') || n.includes('hammer curl') || n.includes('zottman') || n.includes('farmer') || n.includes('hang')) return 'Forearms';
+  if (n.includes('curl') || n.includes('bicep') || n.includes('chin')) return 'Biceps';
+  if (n.includes('chest') || n.includes('bench') || n.includes('fly') || (n.includes('push-up') && !n.includes('pike') && !n.includes('scapular'))) return 'Chest';
+  if (n.includes('shoulder') || n.includes('ohp') || n.includes('overhead press') || n.includes('arnold') || n.includes('pike') || n.includes('lateral') || n.includes('face pull') || n.includes('delt') || n.includes('y-t-w')) return 'Shoulders';
+  if (n.includes('row') || n.includes('pulldown') || n.includes('pull-up') || n.includes('lat')) return 'Back';
+  if (n.includes('squat') || n.includes('lunge') || n.includes('leg') || n.includes('rdl') || n.includes('deadlift') || n.includes('calf') || n.includes('thrust') || n.includes('glute')) return 'Legs';
+  if (n.includes('plank') || n.includes('crunch') || n.includes('abs') || n.includes('core') || n.includes('hollow') || n.includes('twist') || n.includes('suitcase')) return 'Core';
   if (n.includes('jump') || n.includes('cardio') || n.includes('boxing') || n.includes('hiit') || n.includes('walk')) return 'Cardio';
   return 'Other';
 }

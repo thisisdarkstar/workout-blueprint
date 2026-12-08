@@ -51,10 +51,10 @@ export default function OnboardingScreen() {
   const [weight, setWeight] = useState('62');
   const [activityLevel, setActivityLevel] = useState('moderate');
 
-  // Step 2: Training Profile
+  // Step 2: Training Profile (Defaulted to 6-Day Push / Pull / Legs + Abs)
   const [equipment, setEquipment] = useState('full_gym');
-  const [daysPerWeek, setDaysPerWeek] = useState(4);
-  const [split, setSplit] = useState('upper_lower');
+  const [daysPerWeek, setDaysPerWeek] = useState(6);
+  const [split, setSplit] = useState('ppl');
   const [experience, setExperience] = useState('intermediate');
 
   // Step 3: Nutrition Lifestyle
@@ -91,17 +91,17 @@ export default function OnboardingScreen() {
     return calculateTargets({
       goal: selectedGoal,
       gender,
-      age: parseInt(age) || 25,
+      age: parseInt(age, 10) || 25,
       height: parseFloat(height) || 175,
-      weight: parseFloat(weight) || 72,
+      weight: parseFloat(weight) || 62,
       activityLevel,
-      targetChangeKg: parseFloat(targetChange) || 3,
+      targetChangeKg: parseFloat(targetChange) || 5,
       dietPreference,
     });
   }, [selectedGoal, gender, age, height, weight, activityLevel, targetChange, dietPreference]);
 
   const computedBMI = useMemo(() => {
-    return calculateBMI(parseFloat(weight) || 72, parseFloat(height) || 175);
+    return calculateBMI(parseFloat(weight) || 62, parseFloat(height) || 175);
   }, [weight, height]);
 
   const generatedPlan = useMemo(() => {
@@ -109,14 +109,15 @@ export default function OnboardingScreen() {
       return generateFullPlan({
         goal: selectedGoal,
         gender,
-        age: parseInt(age) || 25,
+        age: parseInt(age, 10) || 25,
         height: parseFloat(height) || 175,
-        weight: parseFloat(weight) || 72,
+        weight: parseFloat(weight) || 62,
         activityLevel,
-        targetChangeKg: parseFloat(targetChange) || 3,
+        targetChangeKg: parseFloat(targetChange) || 5,
         equipment,
         daysPerWeek,
         split,
+        splitType: split,
         experience,
         dietPreference,
       });
@@ -202,15 +203,16 @@ export default function OnboardingScreen() {
     const profile = {
       goal: selectedGoal,
       goalTitle: activeGoalConfig.title,
-      targetChangeKg: parseFloat(targetChange) || 3,
+      targetChangeKg: parseFloat(targetChange) || 5,
       gender,
-      age: parseInt(age) || 25,
+      age: parseInt(age, 10) || 25,
       height: parseFloat(height) || 175,
-      weight: parseFloat(weight) || 72,
+      weight: parseFloat(weight) || 62,
       activityLevel,
       equipment,
       daysPerWeek,
       split,
+      splitType: split,
       experience,
       dietPreference,
     };

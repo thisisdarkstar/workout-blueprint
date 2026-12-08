@@ -7,6 +7,7 @@ import {
   TouchableWithoutFeedback,
   Animated,
   Platform,
+  Keyboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,8 +26,8 @@ import { THEME, FONTS, SHADOWS } from '../constants/theme';
  * @param {number} bottom - Bottom offset (default: 90 to hover above bottom navbar)
  * @param {number} right - Right offset (default: 20)
  */
-const SUB_FAB_SIZE = 46;
-const MAIN_FAB_SIZE = 56;
+const SUB_FAB_SIZE = 42;
+const MAIN_FAB_SIZE = 46;
 const ROW_MARGIN_BOTTOM = 12;
 const ACTIONS_MARGIN_BOTTOM = 12;
 const ROW_PITCH = SUB_FAB_SIZE + ROW_MARGIN_BOTTOM; // 58
@@ -50,8 +51,23 @@ export default function SpeedDialFab({
   // Setting default bottom to Math.max(insets.bottom, 12) + 86 gives a comfortable 22px breathing room above the navbar.
   const effectiveBottom = bottom !== undefined
     ? bottom
-    : Math.max(insets.bottom, 12) + 86;
+    : Math.max(insets.bottom, 12) + 76;
   const [open, setOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardVisible(true);
+      setOpen(false);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const mainAnim = useRef(new Animated.Value(0)).current;
   const animsRef = useRef([]);
   const activeAnimRef = useRef(null);
@@ -163,6 +179,10 @@ export default function SpeedDialFab({
     inputRange: [0, 1],
     outputRange: [0, 1],
   });
+
+  if (keyboardVisible) {
+    return null;
+  }
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -309,7 +329,7 @@ export default function SpeedDialFab({
           activeOpacity={0.85}
           style={[
             styles.mainFab,
-            { backgroundColor: mainColor },
+            { borderColor: open ? THEME.borderLight : mainColor + '66' },
             open && styles.mainFabOpen,
           ]}
           onPress={toggleMenu}
@@ -321,8 +341,8 @@ export default function SpeedDialFab({
           >
             <Ionicons
               name={mainIcon}
-              size={28}
-              color={open ? THEME.text : mainIconColor}
+              size={24}
+              color={open ? THEME.text : mainColor}
             />
           </Animated.View>
 
@@ -375,9 +395,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   subFab: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 5,
@@ -411,23 +431,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   mainFab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: THEME.surface,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
+    elevation: 8,
     shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
+    shadowOpacity: 0.4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
   },
   mainFabOpen: {
     backgroundColor: THEME.card,
-    borderWidth: 1,
     borderColor: THEME.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
   },
   activeDot: {
     position: 'absolute',

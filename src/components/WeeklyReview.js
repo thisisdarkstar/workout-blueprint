@@ -34,7 +34,7 @@ export default function WeeklyReview() {
     <>
       <TouchableOpacity style={styles.banner} onPress={() => setVisible(true)}>
         <Ionicons name="star" size={18} color={THEME.orange} />
-        <Text style={styles.bannerText}>Weekly Review – Tap to {weeklyReview ? 'edit' : 'complete'}</Text>
+        <Text style={styles.bannerText}>Weekly Review - Tap to {weeklyReview ? 'edit' : 'complete'}</Text>
         <Ionicons name="chevron-forward" size={16} color={THEME.textSecondary} />
       </TouchableOpacity>
 

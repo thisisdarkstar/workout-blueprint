@@ -122,7 +122,7 @@ export default function WorkoutScreen() {
       );
       setDndStep('done');
     } catch {
-      try { await IntentLauncher.startActivityAsync('android.settings.SOUND_SETTINGS'); } catch {}
+      try { await IntentLauncher.startActivityAsync('android.settings.SOUND_SETTINGS'); } catch { }
     }
   }
 
@@ -329,7 +329,7 @@ export default function WorkoutScreen() {
                 { icon: 'water-outline', text: 'Hit 3.0+ L hydration target' },
                 { icon: 'nutrition-outline', text: 'Meet daily protein & fiber targets' },
                 { icon: 'bed-outline', text: 'Aim for 8+ hours quality sleep' },
-                { icon: 'walk-outline', text: 'Optional 8,000–10,000 easy Zone 2 steps' },
+                { icon: 'walk-outline', text: 'Optional 8,000-10,000 easy Zone 2 steps' },
               ].map((tip, i) => (
                 <View key={i} style={[styles.restTip, i < 3 && styles.restTipBorder]}>
                   <Ionicons name={tip.icon} size={16} color={THEME.primary} />

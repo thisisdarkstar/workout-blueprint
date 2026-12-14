@@ -14,10 +14,10 @@ A high-performance React Native Android application for precision intelligent tr
 ## Key Features
 
 - **16-Week Periodization Roadmap** — 4 progressive training cycles:
-  - *Phase 1*: Foundation + Fat Loss (Weeks 1–4)
-  - *Phase 2*: Work Capacity (Weeks 5–8)
-  - *Phase 3*: Strength + Conditioning (Weeks 9–12)
-  - *Phase 4*: Athletic Peak (Weeks 13–16)
+  - *Phase 1*: Foundation + Fat Loss (Weeks 1-4)
+  - *Phase 2*: Work Capacity (Weeks 5-8)
+  - *Phase 3*: Strength + Conditioning (Weeks 9-12)
+  - *Phase 4*: Athletic Peak (Weeks 13-16)
 - **Collapsible Warm-Up & Cool-Down Checklists** — Multi-movement routines broken into interactive sub-items with rep/duration badges, independent completion tracking, and quick-launch movement timers.
 - **Progressive Overload Set Logger** — In-line drawer showing previous session benchmarks (`Last: 50 kg × 10`), set/weight/rep logging, completion micro-haptics, and auto-start rest timer presets (30s, 60s, 90s, 120s).
 - **Interactive Workout Timers** — Circular SVG countdown timer with preset intervals and a draggable picture-in-picture (PiP) floating timer widget.
@@ -86,7 +86,7 @@ The application is fully configured and audited for Google Play Store submission
 | **Cleartext Policy** | `android:usesCleartextTraffic="false"` | Enforced HTTPS |
 | **Release Signing** | 2048-bit RSA Keystore (`workout-tracker-key`) | Keystore: [`android/app/release.keystore`](file:///g:/Projects/android%20projects/WorkoutTracker/android/app/release.keystore) |
 | **Target SDK** | Android 16 SDK (`compileSdkVersion 36`, `targetSdkVersion 36`) | Backward-compatible down to Android 10 (minSdk 24) |
-| **Android <= 14 Fix**| Patched Kotlin `List.removeLast()` call in `react-native-screens` | Zero runtime crashes on Android 10–14 runtimes |
+| **Android <= 14 Fix**| Patched Kotlin `List.removeLast()` call in `react-native-screens` | Zero runtime crashes on Android 10-14 runtimes |
 
 For the complete step-by-step submission checklist, consult [PLAY_STORE_CHECKLIST.md](file:///g:/Projects/android%20projects/WorkoutTracker/PLAY_STORE_CHECKLIST.md).
 

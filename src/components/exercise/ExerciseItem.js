@@ -18,7 +18,7 @@ import ExerciseNoteModal from './ExerciseNoteModal';
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   try {
     UIManager.setLayoutAnimationEnabledExperimental(true);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 const NO_SETS = [];
@@ -42,7 +42,7 @@ export function parseSubItem(itemStr) {
   const match = trimmed.match(targetPattern);
   if (match) {
     const target = match[0].trim();
-    const movement = trimmed.replace(match[0], '').trim().replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '');
+    const movement = trimmed.replace(match[0], '').trim().replace(/^[\s:\-—]+|[\s:\-—]+$/g, '');
     let duration = null;
     const durSecMatch = target.match(/(\d+)\s*(?:sec|secs|second|seconds|s)\b/i);
     const durMinMatch = target.match(/(\d+)\s*(?:min|mins|minute|minutes)\b/i);
@@ -59,13 +59,13 @@ export function parseSubItem(itemStr) {
   }
   if (/nasal\s*breathing/i.test(trimmed)) {
     return {
-      name: trimmed.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, ''),
+      name: trimmed.replace(/^[\s:\-—]+|[\s:\-—]+$/g, ''),
       target: '90 sec',
       duration: '90 sec',
     };
   }
   return {
-    name: trimmed.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, ''),
+    name: trimmed.replace(/^[\s:\-—]+|[\s:\-—]+$/g, ''),
     target: null,
     duration: null,
   };
@@ -84,7 +84,7 @@ export function parseRoutineInfo(name) {
   let mainTitle = '';
   let itemsString = name;
 
-  const routineHeaderMatch = name.match(/^((?:[\w\-]+\s+)*(?:warm-?up|cool-?down|stretching))(?:\s*[:\-–—]\s*)(.+)$/i);
+  const routineHeaderMatch = name.match(/^((?:[\w\-]+\s+)*(?:warm-?up|cool-?down|stretching))(?:\s*[:\-—]\s*)(.+)$/i);
   if (routineHeaderMatch) {
     mainTitle = routineHeaderMatch[1].trim();
     itemsString = routineHeaderMatch[2].trim();
@@ -217,7 +217,7 @@ export default function ExerciseItem({ exercise, index, total, onTimer, isRestDa
   function triggerLayoutAnim() {
     try {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function toggleCollapse() {
@@ -357,8 +357,8 @@ export default function ExerciseItem({ exercise, index, total, onTimer, isRestDa
   const overloadColor =
     overloadHint?.tone === 'emerald' ? THEME.emerald
       : overloadHint?.tone === 'indigo' ? THEME.accent
-      : overloadHint?.tone === 'cyan' ? THEME.cyan
-      : THEME.textMuted;
+        : overloadHint?.tone === 'cyan' ? THEME.cyan
+          : THEME.textMuted;
 
   return (
     <>

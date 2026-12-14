@@ -746,7 +746,7 @@ export const EXERCISE_CATALOG = [
     restSec: 150,
     rir: '1-2 RIR',
     overloadMethod: 'double_progression',
-    instructions: 'Hinged 30–45° with braced core. Pull bar into belly button/lower ribs, control 2s descent.',
+    instructions: 'Hinged 30-45° with braced core. Pull bar into belly button/lower ribs, control 2s descent.',
     alternatives: ['chest_supported_row', 'db_bent_over_row', 'seated_cable_row'],
   },
   {
@@ -1858,10 +1858,10 @@ export function findExerciseInCatalog(nameOrId) {
 
   // 2. Clean parenthetical details or routine prefixes
   const cleaned = query
-    .replace(/^warm-?up\s*[-–—:]\s*/i, '')
-    .replace(/^cool-?down\s*[-–—:]\s*/i, '')
+    .replace(/^warm-?up\s*[:—\-]\s*/i, '')
+    .replace(/^cool-?down\s*[:—\-]\s*/i, '')
     .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s*[:–—-].*$/, '')
+    .replace(/\s*[:—\-].*$/, '')
     .trim();
 
   if (cleaned) {
@@ -1875,7 +1875,7 @@ export function findExerciseInCatalog(nameOrId) {
     const catName = e.name.toLowerCase();
     const catId = e.id.toLowerCase().replace(/_/g, ' ');
     return catName.includes(target) || target.includes(catName) ||
-           catId.includes(target) || target.includes(catId);
+      catId.includes(target) || target.includes(catId);
   });
   if (found) return found;
 

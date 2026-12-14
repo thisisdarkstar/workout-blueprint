@@ -104,7 +104,7 @@ const makeLegs2 = (setsComp, repsComp, setsIso, repsIso) => ({
 const makeRestDay = () => ({
   title: 'Rest & Active Recovery',
   exercises: [
-    { name: 'Active Recovery Walk (8,000–10,000 steps)', duration: '25-35 min' },
+    { name: 'Active Recovery Walk (8,000-10,000 steps)', duration: '25-35 min' },
     { name: 'Full Body Mobility & Nasal Breathing', duration: '10-15 min' },
     { name: 'Hydration, Protein Target & 8+ Hours Sleep', duration: '' },
   ],

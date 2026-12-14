@@ -278,7 +278,7 @@ function TargetRow({ label, min, max, unit, onChangeMin, onChangeMax }) {
           onChangeText={onChangeMin}
           keyboardType="numeric"
         />
-        <Text style={styles.targetSep}>–</Text>
+        <Text style={styles.targetSep}>-</Text>
         <TextInput
           style={styles.targetInput}
           value={String(max ?? '')}

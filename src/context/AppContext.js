@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { AppState } from 'react-native';
 import {
   getSetting, setSetting, getAllSettings,
   getWorkoutCompletions, toggleExercise, updateSets, updateLogNote,
@@ -24,6 +25,8 @@ import {
   getDietPeriodization,
   PROGRESSION_WAVES,
   calculateTargets,
+  calcCurrentWeekDay,
+  getLocalDateString,
 } from '../utils/planGenerator';
 
 const AppContext = createContext(null);
@@ -104,6 +107,7 @@ export function AppProvider({ children }) {
   // if the user has navigated to a different week/day in the meantime.
   // This prevents previous-week completions from bleeding into a new week.
   const loadTokenRef = useRef(0);
+  const lastAutoSyncDateRef = useRef(getLocalDateString());
 
   // Helper to check if a day is a rest day according to the user's custom schedule
   const isEffectiveRest = useCallback((dayIdx) => {
@@ -112,20 +116,6 @@ export function AppProvider({ children }) {
     }
     return isRestDay(dayIdx);
   }, [customPlan]);
-
-  // Calculate today's week/day from start date
-  function calcCurrentWeekDay(start) {
-    const now = new Date();
-    // Parse as local midnight to avoid UTC offset issues (e.g. IST +5:30)
-    const [y, mo, d] = start.split('-').map(Number);
-    const startLocal = new Date(y, mo - 1, d);
-    const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diff = Math.round((todayLocal - startLocal) / (1000 * 60 * 60 * 24));
-    const week = Math.min(Math.max(Math.floor(diff / 7) + 1, 1), 16);
-    // Use actual day of week: JS getDay() 0=Sun,1=Mon,...,6=Sat → convert to Mon=0,...,Sun=6
-    const day = (now.getDay() + 6) % 7;
-    return { week, day };
-  }
 
   // Load initial settings
   useEffect(() => {
@@ -170,7 +160,8 @@ export function AppProvider({ children }) {
           setWeightLogs(wHistory);
           setLatestWeight(wHistory.length > 0 ? wHistory[0].weight : (prof?.weight ? parseFloat(prof.weight) : null));
 
-          const { week, day } = calcCurrentWeekDay(start);
+          const { week, day } = calcCurrentWeekDay(start, tw);
+          lastAutoSyncDateRef.current = getLocalDateString();
           setCurrentWeek(week);
           setCurrentDay(day);
           await loadDayData(week, day);
@@ -184,6 +175,23 @@ export function AppProvider({ children }) {
     }
     init();
   }, []);
+
+  // Roll forward to the active calendar week/day when returning from background on a new day
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextState) => {
+      if (nextState !== 'active' || !onboardingComplete || !startDate) return;
+      const todayKey = getLocalDateString();
+      if (todayKey === lastAutoSyncDateRef.current) return;
+
+      lastAutoSyncDateRef.current = todayKey;
+      const { week, day } = calcCurrentWeekDay(startDate, totalWeeks);
+      setCurrentWeek(week);
+      setCurrentDay(day);
+      await loadDayData(week, day);
+      await calcStreak();
+    });
+    return () => subscription.remove();
+  }, [onboardingComplete, startDate, totalWeeks]);
 
   async function loadDayData(week, day) {
     // Bump the load token — any previously in-flight load or mutation that
@@ -238,7 +246,7 @@ export function AppProvider({ children }) {
 
     for (let safety = 0; safety < 200; safety++) {
       const dow = (cursor.getDay() + 6) % 7; // Mon=0 Sun=6
-      const dateStr = cursor.toISOString().split('T')[0];
+      const dateStr = getLocalDateString(cursor);
 
       if (isEffectiveRest(dow)) {
         cursor.setDate(cursor.getDate() - 1);
@@ -266,11 +274,12 @@ export function AppProvider({ children }) {
   const goToToday = useCallback(async (sd) => {
     const date = sd || startDate;
     if (!date) return;
-    const { week, day } = calcCurrentWeekDay(date);
+    lastAutoSyncDateRef.current = getLocalDateString();
+    const { week, day } = calcCurrentWeekDay(date, totalWeeks);
     setCurrentWeek(week);
     setCurrentDay(day);
     await loadDayData(week, day);
-  }, [startDate]);
+  }, [startDate, totalWeeks]);
 
   // Workout actions
   const toggleExerciseCompletion = useCallback(async (exerciseIndex) => {
@@ -444,7 +453,8 @@ export function AppProvider({ children }) {
     setTotalWeeks(data.totalWeeks || 16);
     setGoal(goalText);
 
-    const { week, day } = calcCurrentWeekDay(data.startDate);
+    lastAutoSyncDateRef.current = getLocalDateString();
+    const { week, day } = calcCurrentWeekDay(data.startDate, data.totalWeeks || 16);
     setCurrentWeek(week);
     setCurrentDay(day);
     await loadDayData(week, day);
@@ -604,17 +614,19 @@ export function AppProvider({ children }) {
       // Ensure restoring a backup activates the app into main tabs
       await setSetting('onboarding_complete', '1');
       setOnboardingComplete(true);
-      const start = settings.start_date || new Date().toISOString().split('T')[0];
+      const start = settings.start_date || getLocalDateString();
+      const restoredTotalWeeks = parseInt(settings.total_weeks || '16', 10);
       setStartDate(start);
       setWaterTarget(parseInt(settings.water_target || '12', 10));
-      setTotalWeeks(parseInt(settings.total_weeks || '16', 10));
+      setTotalWeeks(restoredTotalWeeks);
       setGoal(settings.goal || '');
       const cp = await getCustomPlan();
       setCustomPlan(cp);
       const prof = await getUserProfile();
       setUserProfile(prof);
       await loadWeightData();
-      const { week, day } = calcCurrentWeekDay(start);
+      lastAutoSyncDateRef.current = getLocalDateString();
+      const { week, day } = calcCurrentWeekDay(start, restoredTotalWeeks);
       setCurrentWeek(week);
       setCurrentDay(day);
       await loadDayData(week, day);

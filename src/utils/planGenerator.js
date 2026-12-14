@@ -164,6 +164,51 @@ export function calculateBMI(weightKg, heightCm) {
   return { bmi, label, color };
 }
 
+/**
+ * Formats a Date as a local YYYY-MM-DD calendar key (avoiding UTC midnight shifts).
+ */
+export function getLocalDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Computes the active 1-based training week and 0-based weekday (Mon=0..Sun=6)
+ * aligned to Monday-to-Sunday calendar weeks so every Monday advances cleanly
+ * into the next week rather than repeating Week 1 when starting mid-week.
+ */
+export function calcCurrentWeekDay(startDateStr, totalWeeks = 16, referenceDate = new Date()) {
+  const maxW = Math.max(1, parseInt(totalWeeks, 10) || 16);
+  const nowDay = (referenceDate.getDay() + 6) % 7; // Mon=0..Sun=6
+
+  if (!startDateStr || typeof startDateStr !== 'string') {
+    return { week: 1, day: nowDay };
+  }
+
+  const parts = startDateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) {
+    return { week: 1, day: nowDay };
+  }
+
+  const [sy, sm, sd] = parts;
+  // Normalize both start date and reference date to UTC midnights of their calendar Monday
+  // so DST transitions never introduce 23-hour rounding off-by-one errors.
+  const startDow = (new Date(sy, sm - 1, sd).getDay() + 6) % 7;
+  const startMondayUtc = Date.UTC(sy, sm - 1, sd) - startDow * 86400000;
+
+  const ty = referenceDate.getFullYear();
+  const tm = referenceDate.getMonth();
+  const td = referenceDate.getDate();
+  const todayMondayUtc = Date.UTC(ty, tm, td) - nowDay * 86400000;
+
+  const weeksElapsed = Math.round((todayMondayUtc - startMondayUtc) / (7 * 86400000));
+  const week = Math.min(Math.max(weeksElapsed + 1, 1), maxW);
+
+  return { week, day: nowDay };
+}
+
 // ── 2:1 Diet Periodization Helper ───────────────────────────────────────────
 
 export function getDietPeriodization(week = 1, goal = 'loss') {
@@ -557,7 +602,7 @@ export const PHASE_CONFIGS = {
     compoundReps: '8-12',
     isolationSets: 3,
     isolationReps: '12-15',
-    targetRpe: 'RPE 7–8 (2 RIR)',
+    targetRpe: 'RPE 7-8 (2 RIR)',
   },
   2: {
     id: 2,
@@ -569,7 +614,7 @@ export const PHASE_CONFIGS = {
     compoundReps: '8-10',
     isolationSets: 3,
     isolationReps: '10-15',
-    targetRpe: 'RPE 8–8.5 (1-2 RIR)',
+    targetRpe: 'RPE 8-8.5 (1-2 RIR)',
   },
   3: {
     id: 3,
@@ -581,7 +626,7 @@ export const PHASE_CONFIGS = {
     compoundReps: '6-8',
     isolationSets: 3,
     isolationReps: '10-12',
-    targetRpe: 'RPE 8.5–9 (1 RIR)',
+    targetRpe: 'RPE 8.5-9 (1 RIR)',
   },
   4: {
     id: 4,
@@ -593,7 +638,7 @@ export const PHASE_CONFIGS = {
     compoundReps: '6-10',
     isolationSets: 3,
     isolationReps: '12-15',
-    targetRpe: 'RPE 8.5–9.5 (0-1 RIR)',
+    targetRpe: 'RPE 8.5-9.5 (0-1 RIR)',
   },
 };
 
@@ -1337,7 +1382,7 @@ export function generateWorkouts(profile = {}) {
           title: daySlot.label,
           focus: daySlot.focus || 'Recovery',
           exercises: [
-            { name: 'Active Recovery Walk (8,000–10,000 steps)', duration: '25-35 min' },
+            { name: 'Active Recovery Walk (8,000-10,000 steps)', duration: '25-35 min' },
             { name: 'Full Body Mobility & Nasal Breathing', duration: '10-15 min' },
             { name: 'Hydration, Protein Target & 8+ Hours Sleep', duration: '' },
           ],

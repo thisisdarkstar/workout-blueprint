@@ -9,7 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useApp } from '../context/AppContext';
 import { THEME, FONTS, SPACING, RADII, SHADOWS } from '../constants/theme';
 import { PHASES, getPhase } from '../data/workoutData';
-import { getDietPeriodization, PROGRESSION_WAVES } from '../utils/planGenerator';
+import { getDietPeriodization, PROGRESSION_WAVES, calcCurrentWeekDay } from '../utils/planGenerator';
 
 const DAY_ABBR = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
@@ -98,17 +98,9 @@ export default function DayNavigator() {
   const progressionWave = PROGRESSION_WAVES[weekInPhase] || PROGRESSION_WAVES[1];
   const dietPeriodization = useMemo(() => getDietPeriodization(currentWeek, activeGoal), [currentWeek, activeGoal]);
 
-  const todayDay = (new Date().getDay() + 6) % 7;
-  const isOnToday = currentDay === todayDay && (() => {
-    if (!startDate) return true;
-    const [y, mo, d] = startDate.split('-').map(Number);
-    const startLocal = new Date(y, mo - 1, d);
-    const now = new Date();
-    const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const diff = Math.round((todayLocal - startLocal) / (1000 * 60 * 60 * 24));
-    const todayWeek = Math.min(Math.max(Math.floor(diff / 7) + 1, 1), 16);
-    return currentWeek === todayWeek;
-  })();
+  const { week: todayWeek, day: todayDay } = calcCurrentWeekDay(startDate, totalWeeks);
+  const isTodayWeek = currentWeek === todayWeek;
+  const isOnToday = isTodayWeek && currentDay === todayDay;
 
   function prevWeek() {
     if (currentWeek > 1) navigateToDay(currentWeek - 1, currentDay);
@@ -200,7 +192,7 @@ export default function DayNavigator() {
                 abbr={abbr}
                 splitTag={splitTag}
                 isSelected={di === currentDay}
-                isToday={di === todayDay && isOnToday}
+                isToday={di === todayDay && isTodayWeek}
                 isRest={isRest}
                 hasCompletion={weekCompletionDays.has(di)}
                 onPress={() => {

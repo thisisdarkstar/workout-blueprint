@@ -47,7 +47,7 @@ export default function StepDate({
         <View style={styles.infoBanner}>
           <Ionicons name="information-circle-outline" size={18} color={THEME.cyan} />
           <Text style={styles.infoBannerText}>
-            Selecting today sets you at Week 1, Day 1 right now. You can adjust this anytime in Settings.
+            Training weeks run Mon-Sun aligned to this start date—every Monday automatically rolls you into the next week.
           </Text>
         </View>
       </View>

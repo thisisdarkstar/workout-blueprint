@@ -334,7 +334,15 @@ export default function SettingsScreen({ navigation }) {
         {/* Program Info */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Timeline & Progress</Text>
-          <InfoRow label="Start Date" value={startDate ? new Date(startDate).toLocaleDateString('en-IN') : 'Not set'} />
+          <InfoRow
+            label="Start Date"
+            value={startDate ? (() => {
+              const [y, m, d] = startDate.split('-').map(Number);
+              return (y && m && d)
+                ? new Date(y, m - 1, d).toLocaleDateString('en-IN')
+                : new Date(startDate).toLocaleDateString('en-IN');
+            })() : 'Not set'}
+          />
           <InfoRow label="Current Week" value={`Week ${currentWeek} of ${totalWeeks}`} />
           <InfoRow label="Progress Completed" value={`${programPct}%`} />
         </View>

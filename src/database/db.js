@@ -414,11 +414,20 @@ export async function getAllDaySetLogs(week, day) {
 
 export async function getPreviousSessionSets(week, day, exerciseIndex) {
   const db = await getDb();
+  // Match the same weekday slot (e.g. Mon Push vs prior Mon Push) so unrelated days never mix.
+  // For working weeks, skip prior deload weeks (week % 4 === 0) so Phase N+1 resumes at full load.
   const row = await db.getFirstAsync(
     `SELECT week, day FROM exercise_set_logs
-     WHERE exercise_index = ? AND (week < ? OR (week = ? AND day < ?))
-     ORDER BY week DESC, day DESC LIMIT 1`,
-    [exerciseIndex, week, week, day]
+     WHERE day = ? AND exercise_index = ? AND week < ? AND (week % 4) != 0
+       AND (completed = 1 OR weight > 0 OR reps > 0)
+     ORDER BY week DESC LIMIT 1`,
+    [day, exerciseIndex, week]
+  ) || await db.getFirstAsync(
+    `SELECT week, day FROM exercise_set_logs
+     WHERE day = ? AND exercise_index = ? AND week < ?
+       AND (completed = 1 OR weight > 0 OR reps > 0)
+     ORDER BY week DESC LIMIT 1`,
+    [day, exerciseIndex, week]
   );
   if (!row) return [];
   return await db.getAllAsync(

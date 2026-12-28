@@ -679,13 +679,13 @@ export const PROGRESSION_WAVES = {
   4: {
     id: 4,
     label: 'Active Deload',
-    subLabel: '-35% Volume · CNS Reset',
+    subLabel: '-35% Sets & Load · 3-4 RIR',
     tag: 'Wk 4 · Active Deload',
-    desc: 'Drop sets and load by ~30-35% (3-4 RIR) to flush fatigue and lock in gains.',
-    repDelta: -1,
+    desc: 'Cut sets (-1/exercise) & load (~30-35%) at 3-4 RIR to flush fatigue before next phase.',
+    repDelta: 0,
     setDelta: -1,
     rpe: '3-4 RIR',
-    overloadTip: 'Active Deload: Reduce weight ~30%, crisp speed & tendon recovery.',
+    overloadTip: 'Active Deload: Reduce weight ~30-35% (or stop 3-4 reps short) with crisp speed.',
   },
 };
 
@@ -696,27 +696,45 @@ export function computeOverloadTarget(exercise, prevSessionSets = [], weekInPhas
   const wave = PROGRESSION_WAVES[weekInPhase] || PROGRESSION_WAVES[1];
   if (!exercise) return null;
 
+  const repRangeMatch = String(exercise.reps || '').match(/(\d+)\s*-\s*(\d+)/);
+  const loReps = repRangeMatch ? parseInt(repRangeMatch[1], 10) : parseInt(exercise.reps, 10) || 10;
+  const hiReps = repRangeMatch ? parseInt(repRangeMatch[2], 10) : loReps + 2;
+
+  const validPrev = (prevSessionSets || []).filter(s => s && (s.reps > 0 || s.weight > 0));
+  const maxPrevWeight = validPrev.length > 0 ? Math.max(...validPrev.map(s => Number(s.weight) || 0)) : 0;
+  const avgPrevReps = validPrev.length > 0
+    ? Math.round(validPrev.reduce((a, s) => a + (Number(s.reps) || 0), 0) / validPrev.length)
+    : 0;
+
   if (weekInPhase === 4) {
-    if (prevSessionSets.length > 0 && prevSessionSets[0]?.weight > 0) {
-      const deloadKg = Math.max(2.5, Math.round((prevSessionSets[0].weight * 0.65) / 2.5) * 2.5);
+    if (maxPrevWeight > 0) {
+      const deloadKg = Math.max(2.5, Math.round((maxPrevWeight * 0.65) / 2.5) * 2.5);
       return {
-        badge: `Deload ~${deloadKg}kg`,
-        detail: `Deload week: ~${deloadKg} kg for crisp recovery reps (${wave.rpe}).`,
+        badge: `Deload ~${deloadKg}kg × ${loReps}`,
+        detail: `Deload (~65% load): Use ~${deloadKg} kg for ${loReps} crisp reps (${wave.rpe}).`,
         tone: 'indigo',
+        suggestedWeight: deloadKg,
+        suggestedReps: loReps,
+      };
+    }
+    if (avgPrevReps > 0) {
+      const deloadReps = Math.max(3, Math.round(avgPrevReps * 0.65));
+      return {
+        badge: `Deload ~${deloadReps} reps`,
+        detail: `Deload (-35% volume): Stop at ~${deloadReps} crisp reps (${wave.rpe}) for recovery.`,
+        tone: 'indigo',
+        suggestedWeight: 0,
+        suggestedReps: deloadReps,
       };
     }
     return {
       badge: 'Deload -35% Vol',
       detail: wave.overloadTip,
       tone: 'indigo',
+      suggestedReps: loReps,
     };
   }
 
-  const repRangeMatch = String(exercise.reps || '').match(/(\d+)\s*-\s*(\d+)/);
-  const loReps = repRangeMatch ? parseInt(repRangeMatch[1], 10) : parseInt(exercise.reps, 10) || 10;
-  const hiReps = repRangeMatch ? parseInt(repRangeMatch[2], 10) : loReps + 2;
-
-  const validPrev = (prevSessionSets || []).filter(s => s && (s.reps > 0 || s.weight > 0));
   if (validPrev.length === 0) {
     return {
       badge: `${exercise.rir || wave.rpe}`,
@@ -725,9 +743,7 @@ export function computeOverloadTarget(exercise, prevSessionSets = [], weekInPhas
     };
   }
 
-  const maxPrevWeight = Math.max(...validPrev.map(s => Number(s.weight) || 0));
   const minPrevReps = Math.min(...validPrev.map(s => Number(s.reps) || 0));
-  const avgPrevReps = Math.round(validPrev.reduce((a, s) => a + (Number(s.reps) || 0), 0) / validPrev.length);
 
   // Bodyweight / unweighted set check
   if (maxPrevWeight <= 0) {

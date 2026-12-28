@@ -545,13 +545,14 @@ export function AppProvider({ children }) {
 
     await logExerciseSet(week, day, exerciseIndex, setIndex, weight, reps, completed);
     const updatedDaySets = await getAllDaySetLogs(week, day);
-    if (loadTokenRef.current !== token) return;
+    if (loadTokenRef.current !== token) return null;
     const setLogsMap = {};
     (updatedDaySets || []).forEach(s => {
       if (!setLogsMap[s.exercise_index]) setLogsMap[s.exercise_index] = [];
       setLogsMap[s.exercise_index].push(s);
     });
     setDaySetLogs(setLogsMap);
+    return (setLogsMap[exerciseIndex] || []).filter(s => s.completed === 1).length;
   }, [currentWeek, currentDay]);
 
   const fetchPrevSets = useCallback(async (exerciseIndex) => {

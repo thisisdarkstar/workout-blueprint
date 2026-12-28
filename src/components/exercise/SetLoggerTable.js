@@ -87,7 +87,11 @@ export default function SetLoggerTable({
                 style={[styles.setNumberInput, isSetDone && styles.setNumberInputDone]}
                 value={currentInput.weight}
                 onChangeText={v => onInputChange(setIdx, 'weight', v)}
-                placeholder={prevSet?.weight ? String(prevSet.weight) : '0'}
+                placeholder={
+                  weekInPhase === 4 && overload?.suggestedWeight > 0
+                    ? String(overload.suggestedWeight)
+                    : (prevSet?.weight ? String(prevSet.weight) : '0')
+                }
                 placeholderTextColor={THEME.textMuted}
                 keyboardType="decimal-pad"
                 returnKeyType="done"
@@ -100,7 +104,11 @@ export default function SetLoggerTable({
                 style={[styles.setNumberInput, isSetDone && styles.setNumberInputDone]}
                 value={currentInput.reps}
                 onChangeText={v => onInputChange(setIdx, 'reps', v)}
-                placeholder={prevSet?.reps ? String(prevSet.reps) : String(parseInt(exercise.reps, 10) || 10)}
+                placeholder={
+                  weekInPhase === 4 && overload?.suggestedReps > 0
+                    ? String(overload.suggestedReps)
+                    : (prevSet?.reps ? String(prevSet.reps) : String(parseInt(exercise.reps, 10) || 10))
+                }
                 placeholderTextColor={THEME.textMuted}
                 keyboardType="number-pad"
                 returnKeyType="done"

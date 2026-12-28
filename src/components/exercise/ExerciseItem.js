@@ -248,15 +248,30 @@ export default function ExerciseItem({ exercise, index, total, onTimer, isRestDa
       fetchPrevSets(index).then(sets => {
         if (sets && sets.length > 0) {
           setPrevSessionSets(sets);
+          const repMatch = String(exercise.reps || '').match(/(\d+)/);
+          const loReps = repMatch ? parseInt(repMatch[1], 10) : 8;
           const initialInputs = {};
           sets.forEach((s, sIdx) => {
-            initialInputs[sIdx] = { weight: String(s.weight || ''), reps: String(s.reps || '') };
+            if (weekInPhase === 4) {
+              const deloadW = s.weight > 0
+                ? Math.max(2.5, Math.round((Number(s.weight) * 0.65) / 2.5) * 2.5)
+                : 0;
+              const deloadR = s.weight > 0
+                ? loReps
+                : (s.reps > 0 ? Math.max(3, Math.round(Number(s.reps) * 0.65)) : loReps);
+              initialInputs[sIdx] = {
+                weight: deloadW ? String(deloadW) : '',
+                reps: String(deloadR),
+              };
+            } else {
+              initialInputs[sIdx] = { weight: String(s.weight || ''), reps: String(s.reps || '') };
+            }
           });
           setSetInputs(prev => ({ ...initialInputs, ...prev }));
         }
       }).catch(e => console.warn('fetchPrevSets error:', e));
     }
-  }, [index, hasSets, fetchPrevSets]);
+  }, [index, hasSets, fetchPrevSets, weekInPhase, exercise.reps]);
 
   function animateToggle() {
     Animated.sequence([
@@ -313,18 +328,28 @@ export default function ExerciseItem({ exercise, index, total, onTimer, isRestDa
   async function handleToggleSet(setIdx) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const existing = loggedSets.find(s => s.set_index === setIdx);
-    const isDone = existing ? existing.completed === 1 : (setIdx < effectiveSetsDone);
+    const isDone = loggedSets.length > 0
+      ? existing?.completed === 1
+      : (setIdx < effectiveSetsDone);
     const currentInput = setInputs[setIdx] || {};
 
     const prevSet = prevSessionSets[setIdx];
-    const weightVal = parseFloat(currentInput.weight) || (prevSet ? prevSet.weight : 0);
-    const repsVal = parseInt(currentInput.reps, 10) || (prevSet ? prevSet.reps : parseInt(exercise.reps, 10) || 10);
+    const fallbackWeight = weekInPhase === 4 && overloadHint?.suggestedWeight != null
+      ? overloadHint.suggestedWeight
+      : (prevSet ? prevSet.weight : 0);
+    const fallbackReps = weekInPhase === 4 && overloadHint?.suggestedReps != null
+      ? overloadHint.suggestedReps
+      : (prevSet ? prevSet.reps : parseInt(exercise.reps, 10) || 10);
+    const weightVal = parseFloat(currentInput.weight) || fallbackWeight;
+    const repsVal = parseInt(currentInput.reps, 10) || fallbackReps;
 
     const newlyCompleted = !isDone;
-    await logSet(index, setIdx, weightVal, repsVal, newlyCompleted);
+    const dbDoneCount = await logSet(index, setIdx, weightVal, repsVal, newlyCompleted);
 
     let totalDone;
-    if (loggedSets.length > 0) {
+    if (typeof dbDoneCount === 'number') {
+      totalDone = dbDoneCount;
+    } else if (loggedSets.length > 0) {
       const otherSetsCount = loggedSets.filter(s => s.set_index !== setIdx && s.completed === 1).length;
       totalDone = otherSetsCount + (newlyCompleted ? 1 : 0);
     } else {
